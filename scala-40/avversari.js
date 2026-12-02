@@ -1,0 +1,251 @@
+'use strict';
+
+const ScalaOpponents = (rules => {
+  const isJoker = card => card.suit === null;
+  const { penalty } = rules;
+  const face = (rank, suit) => rank + suit;
+  const cardFace = card => face(card.rank, card.suit);
+  const deck = rules.makeDeck();
+  const runs = [...rules.ranks, 'A'];
+  const shapes = [];
+  for (const rank of rules.ranks) {
+    const group = rules.suits.map(suit => face(rank, suit));
+    for (const suit of group) shapes.push({ kind: 'group', faces: group.filter(entry => entry !== suit) });
+    shapes.push({ kind: 'group', faces: group });
+  }
+  for (const suit of rules.suits) {
+    for (let start = 0; start < runs.length - 2; start++) {
+      for (let length = 3; length <= 13 && start + length <= runs.length; length++) {
+        shapes.push({ kind: 'run', faces: runs.slice(start, start + length).map(rank => face(rank, suit)) });
+      }
+    }
+  }
+
+  function observe(round) {
+    const { seat, active, opened, completed, phase, collected } = round;
+    return { seat, active, opened, completed, phase, collected, hand: round.hands[seat],
+      stockCount: round.stock.length, discards: round.discard, melds: round.melds };
+  }
+
+  function unknownCards({ hand, discards, melds }) {
+    const seen = new Set([...hand, ...discards, ...melds.flatMap(meld => meld.cards)].map(card => card.id));
+    return deck.filter(card => !seen.has(card.id));
+  }
+
+  function byFace(cards) {
+    const faces = new Map();
+    for (const card of cards) {
+      const key = cardFace(card);
+      if (!faces.has(key)) faces.set(key, []);
+      faces.get(key).push(card);
+    }
+    return faces;
+  }
+
+  const jokerFace = face('JOKER', null);
+
+  // Count each physical out only once per category, even if it completes several shapes.
+  function completionChances(hand, unknown) {
+    const held = byFace(hand);
+    const available = byFace(unknown);
+    const outs = { group: new Set(), run: new Set() };
+    const add = (kind, key) => available.get(key)?.forEach(card => outs[kind].add(card.id));
+    for (const { kind, faces } of shapes) {
+      const missing = faces.filter(key => !held.has(key));
+      if (missing.length === 1) {
+        add(kind, missing[0]);
+        if (!held.has(jokerFace)) add(kind, jokerFace);
+      } else if (missing.length === 2 && held.has(jokerFace)) {
+        for (const key of missing) add(kind, key);
+      }
+    }
+    const total = unknown.length || 1;
+    return { group: outs.group.size / total, run: outs.run.size / total,
+      either: new Set([...outs.group, ...outs.run]).size / total };
+  }
+
+  function meldCandidates(hand, limit, required) {
+    const faces = byFace(hand);
+    const bits = new Map(hand.map((card, index) => [card, 1n << BigInt(index)]));
+    const candidates = new Map();
+    for (const { kind, faces: keys } of shapes) {
+      if (keys.length > limit) continue;
+      const pools = keys.map(key => faces.get(key));
+      const missing = pools.flatMap((pool, index) => pool ? [] : [index]);
+      if (missing.length > 1) continue;
+
+      function record(picks, placement, index = 0, cards = [], mask = 0n) {
+        if (index < picks.length) {
+          for (const card of picks[index]) record(picks, placement, index + 1, [...cards, card], mask | bits.get(card));
+          return;
+        }
+        if (required && !cards.includes(required)) return;
+        const meld = rules.validateMeld(cards, placement);
+        if (!meld) return;
+        const points = rules.meldPoints(meld);
+        if ((candidates.get(mask)?.points ?? 0) >= points) return;
+        candidates.set(mask, { mask, points, count: cards.length, ids: cards.map(card => card.id), placement });
+      }
+
+      if (!missing.length) record(pools, undefined);
+      const jokers = faces.get(jokerFace);
+      if (!jokers) continue;
+      for (const index of missing.length ? missing : keys.keys()) {
+        const picks = pools.slice();
+        picks[index] = jokers;
+        record(picks, kind === 'group' ? { suit: keys[index].at(-1) } : { index });
+      }
+    }
+    return [...candidates.values()];
+  }
+
+  // Pack compatible melds with no repeated card. Cache by remaining cards and opening deficit.
+  function bestMelds(hand, candidates, limit, minimum) {
+    const bits = hand.map((_, index) => 1n << BigInt(index));
+    const available = (1n << BigInt(hand.length)) - 1n;
+    const byFirst = new Map(bits.map(bit => [bit, candidates.filter(({ mask }) => (mask & -mask) === bit)]));
+    const memo = new Map();
+    const empty = { games: [], points: 0, count: 0 };
+    function search(remaining, capacity, needed) {
+      if (!remaining || capacity < 3) return needed ? null : empty;
+      const key = `${remaining}:${capacity}:${needed}`;
+      if (memo.has(key)) return memo.get(key);
+      const first = remaining & -remaining;
+      let best = search(remaining ^ first, capacity, needed);
+      for (const candidate of byFirst.get(first)) {
+        const { mask, points, count } = candidate;
+        if (count > capacity || (mask & remaining) !== mask) continue;
+        const rest = search(remaining ^ mask, capacity - count, Math.max(0, needed - points));
+        if (!rest) continue;
+        const used = rest.count + count;
+        const total = rest.points + points;
+        if (!best || used > best.count || used === best.count && total > best.points) {
+          best = { games: [candidate, ...rest.games], points: total, count: used };
+        }
+      }
+      memo.set(key, best);
+      return best;
+    }
+    return search(available, limit, minimum);
+  }
+
+  function attachmentMoves(melds, card) {
+    return melds.flatMap((meld, index) => rules.attachments(meld, card).map(move => ({
+      type: 'attach', meld: index, ...move,
+    })));
+  }
+
+  function chooseDraw(view) {
+    if (view.phase !== 'draw') return null;
+    const { seat, hand, discards, melds, opened, stockCount } = view;
+    const top = discards.at(-1);
+    if (opened[seat] && top) {
+      const limit = hand.length + 1 - rules.openingReserve(view);
+      const game = meldCandidates([...hand, top], limit, top)
+        .sort((a, b) => b.count - a.count || b.points - a.points)[0];
+      if (game) return { type: 'collect', id: top.id,
+        destination: { type: 'new', handIds: game.ids.filter(id => id !== top.id), placement: game.placement } };
+
+      const [destination] = attachmentMoves(melds, top);
+      if (destination && (!stockCount || completionChances(hand, unknownCards(view)).either < 0.25)) {
+        return { type: 'collect', id: top.id, destination };
+      }
+    }
+    return stockCount ? { type: 'draw' } : null;
+  }
+
+  function chooseMelds(view) {
+    if (view.phase !== 'discard') return null;
+    const { hand, seat, opened } = view;
+    const limit = hand.length - rules.openingReserve(view);
+    const minimum = opened[seat] ? 0 : rules.openingMinimum;
+    const best = bestMelds(hand, meldCandidates(hand, limit), limit, minimum);
+    if (!best?.count) return null;
+    return best;
+  }
+
+  function chooseDiscard(view, legal) {
+    if (legal.length < 2) return legal[0];
+    const { hand, seat, opened, active, melds } = view;
+    let following = (seat + 1) % opened.length;
+    while (!active.includes(following)) following = (following + 1) % opened.length;
+    const unknown = unknownCards(view);
+    let best;
+    let bestScore = -Infinity;
+    for (const card of legal) {
+      const kept = hand.filter(entry => entry !== card);
+      const chance = completionChances(kept, unknown);
+      const ready = opened[seat] ? 0 : bestMelds(kept, meldCandidates(kept, kept.length), kept.length, 0).points;
+      const feedsTable = opened[following] && attachmentMoves(melds, card).length > 0;
+      const score = ready + 24 * chance.either + 12 * (chance.group + chance.run) +
+        penalty(card) * 0.25 - (feedsTable ? 6 : 0) - (isJoker(card) ? 12 : 0);
+      if (score > bestScore) {
+        best = card;
+        bestScore = score;
+      }
+    }
+    return best;
+  }
+
+  function* applyTableMoves(round) {
+    const hand = round.hands[round.seat];
+    const reserve = rules.openingReserve(round);
+    // Each successful action consumes at least one of the NPC's cards.
+    while (hand.length > reserve) {
+      const move = hand.toSorted((a, b) => penalty(b) - penalty(a)).find(card =>
+        attachmentMoves(round.melds, card).some(destination => rules.attach(round, card.id, destination)));
+      if (!move) break;
+      yield { type: 'attach', cards: [move] };
+    }
+  }
+
+  function* turn(round) {
+    if (!['draw', 'discard'].includes(round.phase)) return null;
+    const result = { source: null, opened: 0, placed: 0, discarded: null, blocked: false };
+    if (round.phase === 'draw') {
+      const choice = chooseDraw(observe(round));
+      const drawn = choice?.type === 'collect' ? rules.collect(round, choice.id, choice.destination)
+        : choice?.type === 'draw' && rules.draw(round);
+      if (!drawn) return { ...result, blocked: true };
+      result.source = choice.type;
+      if (choice.type === 'collect') {
+        yield { type: 'collect', card: round.collected };
+      } else {
+        yield { type: 'draw', card: round.hands[round.seat].at(-1) };
+      }
+    }
+    const wasOpen = round.opened[round.seat];
+    const plan = chooseMelds(observe(round));
+    const firstMeld = round.melds.length;
+    if (plan && (wasOpen ? rules.lay(round, plan.games) : rules.open(round, plan.games))) {
+      if (!wasOpen) result.opened = plan.points;
+      result.placed += plan.count;
+      yield { type: 'lay', cards: round.melds.slice(firstMeld).flatMap(meld => meld.cards), points: result.opened };
+    }
+    if (round.opened[round.seat]) {
+      for (const action of applyTableMoves(round)) {
+        result.placed++;
+        yield action;
+      }
+    }
+    const view = observe(round);
+    const legal = view.hand.filter(card => !rules.discardIssue(round, card.id, true));
+    const discard = chooseDiscard(view, legal);
+    if (!discard || !rules.discard(round, discard.id, true)) return { ...result, blocked: true };
+    result.discarded = discard;
+    yield { type: 'discard', card: discard };
+    return result;
+  }
+
+  function play(round) {
+    const actions = turn(round);
+    let step = actions.next();
+    while (!step.done) step = actions.next();
+    if (step.value?.discarded) rules.advanceTurn(round);
+    return step.value;
+  }
+
+  return { observe, unknownCards, completionChances, chooseDraw, chooseMelds, chooseDiscard, turn, play };
+})(typeof module === 'undefined' ? ScalaDeal : require('./smazzata.js'));
+
+if (typeof module !== 'undefined') module.exports = ScalaOpponents;

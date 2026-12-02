@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <link rel="icon" href="data:,">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Briscola | Il duello</title>
+  <link rel="stylesheet" href="stile.css">
+</head>
+<body>
+  <main>
+    <header>
+      <a href="../index.html" aria-label="Torna alla raccolta">← Raccolta</a>
+      <h1>Briscola</h1>
+      <button id="audio" aria-pressed="false" aria-label="Silenzia audio" title="Silenzia audio"><span aria-hidden="true">♬</span></button>
+    </header>
+    <section id="stage" aria-label="Tavolo di Briscola">
+      <canvas id="table" aria-hidden="true"></canvas>
+      <p class="seat rival">Avversario <span id="rival-count"></span><span id="rival-role"></span></p>
+      <p class="seat player">Tu <span id="player-count"></span><span id="player-role"></span></p>
+      <p id="stock-count"></p>
+      <p id="trump"></p>
+      <p id="trick-lead" class="trick-label" hidden></p>
+      <p id="trick-reply" class="trick-label" hidden></p>
+      <p id="player-pile" class="pile-count" hidden></p>
+      <p id="rival-pile" class="pile-count" hidden></p>
+      <div id="targets" role="group" aria-label="Carte e mazzo"></div>
+      <button id="book" aria-label="Apri il libretto delle regole" title="Regole">Regole</button>
+      <div id="result" hidden></div>
+    </section>
+    <footer>
+      <p id="status" role="status">Apertura del tavolo…</p>
+      <p id="notice"></p>
+    </footer>
+  </main>
+  <dialog id="rules" aria-labelledby="rules-title">
+    <form method="dialog"><button aria-label="Chiudi il libretto">×</button></form>
+    <h2 id="rules-title">Il duello</h2>
+    <p>Il mazziere distribuisce tre carte a testa, iniziando dall’altro giocatore, che apre la prima presa. La carta scoperta sotto il tallone indica il seme di briscola.</p>
+    <p>Trascina una carta al centro o fai clic sulla sua faccia. Se la lasci fuori dal centro, torna in mano. Puoi rispondere con qualunque carta.</p>
+    <p>Quando l’avversario ha già mosso, tieni premuto al centro del panno per accelerare la presentazione. Rilascia per tornare alla velocità normale.</p>
+    <p>Vince la briscola più forte oppure, se nessuno gioca briscola, la carta più forte del seme d’uscita. Il vincitore pesca per primo e apre la presa seguente. La briscola scoperta è l’ultima carta da pescare.</p>
+    <p>A tallone esaurito restano tre carte a testa. Gioca le ultime tre prese senza pescare. Il segnaseme d’ottone indica ancora la briscola.</p>
+    <p>La forza serve a stabilire chi prende. I punti si sommano dalle carte raccolte. Nello stesso seme, anche un sette batte un due, pur valendo entrambi zero punti.</p>
+    <table>
+      <caption>Carte dalla più forte alla più debole</caption>
+      <thead><tr><th scope="col">Carta</th><th scope="col">Punti</th></tr></thead>
+      <tbody id="rank-rows"></tbody>
+    </table>
+    <p>Le carte raccolte valgono in totale 120 punti. Vinci con almeno 61. A 60 pari è pareggio. Per la rivincita fai clic sul mazzo. A distribuire sarà chi ha aperto la smazzata precedente, anche dopo un pareggio.</p>
+  </dialog>
+  <script src="arte-carte.js"></script>
+  <script type="module" src="tavolo.mjs"></script>
+</body>
+</html>

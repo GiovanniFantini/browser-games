@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#172720">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./rules.css">
+  <script defer src="./esito.js"></script>
+  <script defer src="./arte-carte.js"></script>
+  <title>Scopa | Regole della partita</title>
+</head>
+<body>
+  <main>
+    <header>
+      <a href="../index.html">← Raccolta</a>
+      <h1>Scopa</h1>
+      <p class="intro">Una partita a due. Tu contro un avversario automatico.</p>
+      <p><a href="./tavolo.html">Apri il tavolo</a></p>
+    </header>
+
+    <div class="layout">
+      <section class="finish" aria-labelledby="traguardo">
+        <h2 id="traguardo">Traguardo</h2>
+        <p class="target"><span>11</span> punti</p>
+        <p>Somma i punti dopo ogni smazzata. Vince chi ha almeno 11 punti e un totale più alto dell’avversario. A parità si gioca un’altra smazzata, anche oltre gli 11. I punti già ottenuti restano.</p>
+        <fieldset id="esempio" hidden>
+          <legend>Prova due totali di fine smazzata</legend>
+          <div class="scores">
+            <label for="tu">Tu</label>
+            <label for="npc">Avversario</label>
+            <input id="tu" type="number" min="0" step="1" value="11" required>
+            <input id="npc" type="number" min="0" step="1" value="11" required>
+          </div>
+          <output id="esito" for="tu npc"></output>
+        </fieldset>
+      </section>
+
+      <section aria-labelledby="regole">
+        <h2 id="regole">Regole della smazzata</h2>
+        <details open>
+          <summary>Distribuzione</summary>
+          <p>Il mazzo ha 40 carte. Il mazziere dà tre carte a testa e ne scopre quattro al centro. Con tre o quattro re al centro, rimescola e distribuisce di nuovo.</p>
+          <p>Apre chi non ha distribuito. Quando entrambi hanno giocato le tre carte, ne ricevono altre tre a testa finché il mazzo è esaurito. A ogni nuova smazzata cambia il mazziere.</p>
+        </details>
+        <details>
+          <summary>Prese e scope</summary>
+          <p>Gioca una carta. La presa è obbligatoria se disponibile. Si prende una carta di pari valore oppure, se manca una pari, le carte che sommano il valore giocato. Con una sola presa valida il tavolo la esegue subito. Con più prese, clicca le carte con il bordo dorato per sceglierle e quelle azzurre per toglierle. Quando la presa è pronta, clicca la carta sollevata per confermare. Un clic destro sul tavolo o Esc annulla la scelta. La carta giocata resta in tavola solo se nessuna presa è possibile.</p>
+          <p>Se con una presa svuoti il tavolo fai scopa, salvo sull’ultima giocata. Le carte rimaste al termine vanno a chi ha fatto l’ultima presa.</p>
+        </details>
+        <details>
+          <summary>Punti e primiera</summary>
+          <p>Vale un punto ciascuno avere più carte, più denari, il sette di denari o la primiera migliore. Ogni scopa vale un altro punto. A parità di carte o di denari, il relativo punto resta senza assegnazione.</p>
+          <p>Per la primiera scegli la carta migliore di ciascun seme. Il sette vale 21, il sei 18, l’asso 16, poi il cinque 15, il quattro 14, il tre 13, il due 12 e le figure 10. Una primiera completa batte una incompleta. Con due incomplete o due totali uguali il punto resta senza assegnazione.</p>
+        </details>
+        <footer><a href="https://www.ludopoli.it/gioco_scopa_regolamento.aspx">Fonte delle regole della Scopa</a></footer>
+      </section>
+    </div>
+
+    <section class="deck" aria-labelledby="mazzo" hidden>
+      <div class="deck-heading">
+        <div>
+          <h2 id="mazzo">Il mazzo della Scopa</h2>
+          <p>Il settebello è il sette di denari con due fasce blu e stelle dorate.</p>
+        </div>
+        <div id="miniature-carte" aria-label="I quattro sette in miniatura" role="group"></div>
+      </div>
+      <div id="mazzo-carte"></div>
+    </section>
+  </main>
+</body>
+</html>

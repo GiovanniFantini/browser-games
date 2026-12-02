@@ -1,0 +1,46 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Solitario | Il bar con i cabinati</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="scene.css">
+</head>
+<body>
+  <main aria-label="Tavolo del Solitario">
+    <div class="scene"><img src="assets/bar.png" alt="Tavolo verde in noce, bancone al tramonto e due cabinati accesi." draggable="false">
+    <div id="playfield">
+      <canvas id="table" aria-label="Tavolo del Solitario con sette colonne, quattro basi, tallone e scarto. Clicca sul tallone per pescare o, quando è vuoto, sulla freccia per ripassare lo scarto. Trascina carte in ordine decrescente a colori alterni sulle colonne, partendo dal re se la colonna è vuota. Costruisci ogni base con una carta alla volta, dall’asso al re dello stesso seme. Puoi anche cliccare su una carta. Se resta sollevata, clicca sulla destinazione che preferisci o di nuovo sulla carta per riappoggiarla. Per ricominciare porta il mazzo di riserva sul panno e cliccalo per tagliarlo."></canvas>
+      <p id="table-status" role="status" hidden></p>
+      <div id="game-guidance" role="status" hidden>
+        <p id="game-victory"></p>
+        <p id="game-stall"></p>
+        <p id="game-instruction"></p>
+      </div>
+    </div>
+    <button id="bar-audio" type="button" aria-label="Silenzia audio" aria-pressed="false" title="Silenzia audio"></button>
+    <a class="bar-exit" href="../index.html" aria-label="Torna alla raccolta">Raccolta</a>
+    <details class="rulebook">
+      <summary>Regole</summary>
+      <div class="rulebook-pages">
+        <h1>Klondike</h1>
+        <ul>
+          <li>Clicca sul tallone per girare una carta. Quando finisce, clicca sulla freccia per ricominciare a pescare.</li>
+          <li>Trascina una carta scoperta o una sequenza su una carta di valore superiore di uno e di colore opposto. In una colonna vuota puoi mettere un re, anche con una sequenza.</li>
+          <li>Metti un asso in ogni base libera e aggiungi le carte dello stesso seme in ordine crescente. Completa le quattro basi per vincere.</li>
+          <li>Se preferisci, clicca sulla carta. Se resta sollevata, clicca sulla destinazione o sulla carta stessa per riappoggiarla.</li>
+          <li>Per una nuova partita, clicca sul mazzo di riserva vicino alla macchina del caffè. Cliccalo di nuovo sul panno per tagliarlo, oppure trascinalo sul ripiano per annullare.</li>
+        </ul>
+      </div>
+    </details>
+    </div>
+  </main>
+  <script src="card-art.js" defer></script>
+  <script src="deal.js" defer></script>
+  <script src="table-scene.js" defer></script>
+  <script src="table-renderer.js" defer></script>
+  <script src="table-audio.js" defer></script>
+  <script src="table.js" defer></script>
+</body>
+</html>

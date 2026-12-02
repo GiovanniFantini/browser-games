@@ -1,0 +1,691 @@
+import { cards, suits, viewFor, legalActions } from './partita.mjs';
+import { choose } from './avversario.mjs';
+import { openTable } from './salvataggio.mjs';
+import { createScene } from './scena.mjs';
+
+const byId = id => document.getElementById(id);
+const names = ['Tu', 'Ada', 'Bruno', 'Clara', 'Dario'];
+const ranks = [1, 3, 10, 9, 8, 7, 6, 5, 4, 2];
+const rankName = rank => cards['denari-' + rank].label.split(' di ')[0];
+const indices = { 1:'A', 10:'R', 9:'C', 8:'F' };
+const capitalize = text => text[0].toUpperCase() + text.slice(1);
+const signed = value => value > 0 ? '+' + value : String(value);
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const rules = byId('rules');
+const drop = byId('drop-zone');
+const canvas = byId('table');
+const seatNodes = [];
+const artwork = new Map();
+const actionMap = new WeakMap();
+const suppressClick = new WeakSet();
+const motionClones = new Set();
+let table, stateRef, view, scene, audio, pending, grip, displayTrick, playedOrigin;
+let busy = false, active = true, muted = false, accelerated = false, hold, holdPointer;
+let lifecycle = 0, sceneMessage = '', actionMessage = '';
+let lastTargetKey = '', chosenTarget = 0;
+let showingResult = false, focusBookmark = null, dealGesture = null;
+const uiKey = 'browser-games.briscola-chiamata.audio';
+try { muted = localStorage.getItem(uiKey) === 'off'; } catch { /* Preferenza per questa visita. */ }
+
+function node(tag, className = '', content = '') {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (content !== '') element.textContent = content;
+  return element;
+}
+
+function asset(id, symbol = false) {
+  const key = symbol ? 'seme-' + id : id;
+  if (!artwork.has(key)) {
+    const image = document.createElement('canvas');
+    const art = globalThis.BriscolaArt;
+    image.width = symbol ? 72 : art.width;
+    image.height = symbol ? 72 : art.height;
+    const ctx = image.getContext('2d');
+    if (symbol) art.drawSuit(ctx, id, 36, 36, .86);
+    else art.drawFace(ctx, cards[id]);
+    artwork.set(key, image.toDataURL());
+  }
+  const image = document.createElement('img');
+  image.src = artwork.get(key);
+  image.alt = '';
+  image.draggable = false;
+  return image;
+}
+
+function object(className, action, label, enabled) {
+  const button = node('button', className);
+  button.type = 'button';
+  button.disabled = !enabled;
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  bindAction(button, action);
+  return button;
+}
+
+function bindAction(button, action) {
+  button.dataset.action = action.type;
+  for (const [field, value] of Object.entries(action)) {
+    if (field !== 'type') button.dataset[field] = String(value);
+  }
+  actionMap.set(button, action);
+}
+
+function updateAudio() {
+  const button = byId('audio');
+  button.setAttribute('aria-pressed', String(muted));
+  button.setAttribute('aria-label', muted ? 'Attiva audio' : 'Silenzia audio');
+  button.title = button.getAttribute('aria-label');
+}
+function unlock() {
+  if (!muted && globalThis.AudioContext) {
+    try {
+      audio ??= new AudioContext();
+      if (audio.state === 'suspended') void audio.resume().catch(() => {});
+    } catch { /* Audio facoltativo. */ }
+  }
+}
+function sound(type) {
+  if (muted || audio?.state !== 'running') return;
+  const oscillator = audio.createOscillator(), gain = audio.createGain(), now = audio.currentTime;
+  oscillator.type = 'triangle';
+  oscillator.frequency.setValueAtTime(type === 'bid' ? 490 : 250, now);
+  oscillator.frequency.exponentialRampToValueAtTime(82, now + .065);
+  gain.gain.setValueAtTime(.052, now);
+  gain.gain.exponentialRampToValueAtTime(.0001, now + .08);
+  oscillator.connect(gain).connect(audio.destination);
+  oscillator.start(now);
+  oscillator.stop(now + .08);
+  oscillator.onended = () => { oscillator.disconnect(); gain.disconnect(); };
+}
+function notice() {
+  byId('notice').textContent = [table?.message, sceneMessage, actionMessage].filter(Boolean).join(' ');
+}
+function paintScene() {
+  if (!active || !view || sceneMessage) return;
+  try {
+    scene ??= createScene(canvas);
+    scene.draw(view);
+  } catch {
+    scene?.dispose();
+    scene = null;
+    sceneMessage = 'Grafica WebGL indisponibile. Il tavolo usa la vista semplificata.';
+    notice();
+  }
+}
+canvas.addEventListener('webglcontextlost', event => {
+  event.preventDefault();
+  scene?.dispose();
+  scene = null;
+  sceneMessage = 'Ripristino della grafica del tavolo in corso.';
+  notice();
+});
+canvas.addEventListener('webglcontextrestored', () => { sceneMessage = ''; paintScene(); notice(); });
+new ResizeObserver(paintScene).observe(canvas);
+
+for (const [seat, name] of names.entries()) {
+  const place = node('div', 'seat');
+  place.dataset.seat = String(seat);
+  const backs = node('div', 'backs');
+  backs.setAttribute('aria-hidden', 'true');
+  backs.hidden = seat === 0;
+  const plaque = node('span', 'seat-plaque', name);
+  const detail = node('span', 'seat-detail');
+  place.append(backs, plaque, detail);
+  byId('seats').append(place);
+  seatNodes.push({ place, backs, detail });
+}
+
+function renderSeats() {
+  for (const [seat, { place, backs, detail }] of seatNodes.entries()) {
+    const count = view.counts[seat];
+    place.dataset.count = String(count);
+    place.classList.toggle('active', !displayTrick && !view.result && view.phase !== 'redeal' && seat === view.turn);
+    const descriptions = [];
+    if (seat !== 0) descriptions.push(count + (count === 1 ? ' carta' : ' carte'));
+    if (seat === view.dealer) descriptions.push('mazziere');
+    if (seat === view.caller) descriptions.push(view.revealed === seat ? 'solista' : 'chiamante');
+    else if (seat === view.revealed) descriptions.push('socio');
+    else if (view.phase === 'auction' && view.passed.includes(seat)) descriptions.push('passo');
+    detail.textContent = descriptions.join(' · ');
+    place.setAttribute('aria-label', [names[seat], ...descriptions].join(', '));
+    if (seat !== 0 && backs.childElementCount !== count) {
+      backs.replaceChildren(...Array.from({ length: count }, (_, index) => {
+        const back = node('i', 'back-card');
+        back.style.transform = 'rotate(' + ((index - (count - 1) / 2) * 3) + 'deg)';
+        return back;
+      }));
+    }
+  }
+}
+
+const pilePositions = [
+  [50,79,1,0,45], [26,54,-7,-45,10], [39,19,-4,-22,-40],
+  [61,19,4,22,-40], [74,54,7,45,10],
+];
+function renderCenter(newCard) {
+  const plays = displayTrick?.plays ?? view.trick;
+  const center = byId('center');
+  center.replaceChildren();
+  if (!plays.length) {
+    let title, subtitle, mark;
+    if (view.phase === 'auction' || view.phase === 'declare') {
+      title = view.bid ? rankName(view.bid.rank) + ' a ' + view.bid.target : 'Asta al rango';
+      subtitle = view.bid ? (view.bid.seat === 0 ? 'La tua offerta' : 'Offerta di ' + names[view.bid.seat]) : 'Obiettivo iniziale · 61 punti';
+      mark = node('span', 'center-mark');
+    } else if (view.phase === 'play') {
+      title = 'Presa ' + (view.history.length + 1);
+      subtitle = view.turn === 0 ? 'Apri tu' : 'Apre ' + names[view.turn];
+    } else if (view.phase === 'redeal') {
+      title = 'Tutti hanno passato';
+      subtitle = 'La mano si ridistribuisce';
+    } else {
+      title = view.result.won ? 'Contratto mantenuto' : 'Contratto mancato';
+      subtitle = view.result.points + ' punti su ' + view.result.target + ' richiesti';
+    }
+    if (mark) center.append(mark);
+    center.append(node('p','center-title',title),node('p','center-detail',subtitle));
+  }
+  const figures = plays.map(({seat, card}, index) => {
+    const figure = node('figure', 'played' + (card === newCard && !reduced.matches ? ' enter' : ''));
+    const [left, top, angle, dx, dy] = pilePositions[seat];
+    figure.dataset.card = card;
+    figure.dataset.seatPlay = String(seat);
+    figure.setAttribute('aria-label', (index + 1) + '. ' + names[seat] + ', ' + cards[card].label);
+    figure.style.left = left + '%';
+    figure.style.top = top + '%';
+    figure.style.setProperty('--angle', angle + 'deg');
+    figure.style.setProperty('--from-x', dx + 'px');
+    figure.style.setProperty('--from-y', dy + 'px');
+    figure.append(asset(card), node('figcaption','', (index + 1) + ' · ' + names[seat]));
+    return figure;
+  });
+  byId('trick').replaceChildren(...figures);
+  if (newCard && playedOrigin?.card === newCard && !reduced.matches) {
+    const figure = figures.find(item => item.dataset.card === newCard);
+    if (figure) {
+      // Il centro finale dipende dal posto. La carta visibile è anche quella animata.
+      const box = drop.getBoundingClientRect();
+      const [x,y] = pilePositions[0];
+      const source = playedOrigin.box;
+      figure.style.setProperty('--from-x',(source.left + source.width/2 - box.left - box.width*x/100) + 'px');
+      figure.style.setProperty('--from-y',(source.top + source.height/2 - box.top - box.height*y/100) + 'px');
+    }
+  }
+  byId('exposure').hidden = !displayTrick;
+  if (displayTrick) byId('exposure').textContent = (displayTrick.winner === 0 ? 'Presa tua' : 'Presa di ' + names[displayTrick.winner]) + ' · ' + displayTrick.points + ' punti';
+}
+
+const roleText = { caller:'Sei il chiamante', partner:'Sei il socio', defender:'Sei in difesa', solo:'Giochi in solitaria' };
+function renderHand(canAct) {
+  byId('hand-count').textContent = view.hand.length + (view.hand.length === 1 ? ' carta' : ' carte');
+  byId('role').textContent = view.role ? roleText[view.role] : '';
+  const ordered = [...view.hand].sort((a,b) => suits.indexOf(cards[a].suit) - suits.indexOf(cards[b].suit) || cards[b].strength - cards[a].strength);
+  const hand = ordered.map((id, index) => {
+    const button = object('hand-card', {type:'play', card:id}, cards[id].label, canAct && view.phase === 'play');
+    const offset = index - (ordered.length - 1) / 2;
+    button.style.setProperty('--angle', (offset * .9) + 'deg');
+    button.style.setProperty('--lift', (Math.abs(offset) * .75) + 'px');
+    button.append(asset(id));
+    return button;
+  });
+  byId('hand').replaceChildren(...(hand.length ? hand : [node('p','empty-hand','Hai giocato tutte le carte.')]));
+}
+
+function instruction() {
+  if (displayTrick) return ['Presa completa', displayTrick.winner === 0 ? 'Prendi tu' : 'Prende ' + names[displayTrick.winner], displayTrick.points + ' punti nella presa.'];
+  const mine = view.turn === 0, who = names[view.turn];
+  if (view.phase === 'auction') return [
+    view.bid?.rank === 2 ? 'Asta ai punti' : 'Asta al rango',
+    mine ? 'La tua offerta' : 'Offre ' + who,
+    mine ? (view.bid?.rank === 2 ? 'Scegli il totale da chiamare, oppure passa.' : 'Scegli una carta campione oppure passa.') : 'È il turno di ' + who + '.',
+  ];
+  if (view.phase === 'declare') return ['Asta aggiudicata',mine ? 'Scegli la briscola' : 'Dichiara ' + who, mine ? 'Porta sul panno il seme della carta chiamata.' : 'Il chiamante sceglie il seme.'];
+  if (view.phase === 'play') return ['Presa ' + (view.history.length + 1) + ' di 8',mine ? 'Tocca a te' : 'Gioca ' + who, mine ? 'Puoi giocare qualsiasi carta della tua mano.' : 'Tieni premuto il panno per accelerare.'];
+  if (view.phase === 'redeal') return ['Asta chiusa','Nuova distribuzione','I cinque passi lasciano invariata la classifica.'];
+  if (view.phase === 'finished') {
+    const maximum = Math.max(...view.scores);
+    const winners = names.filter((_,seat) => view.scores[seat] === maximum);
+    return ['Quinta mano conclusa','Fine sessione', (winners.length > 1 ? 'Primi a pari merito' : 'Primo posto') + ' · ' + winners.join(', ') + ' (' + signed(maximum) + ').'];
+  }
+  return ['Mano conclusa',view.result.won ? 'Contratto riuscito' : 'Contratto fallito','La squadra del chiamante ha raccolto ' + view.result.points + ' punti su 120.'];
+}
+
+function pointControls(parent, enabled) {
+  const minimum = view.bid.target + 1;
+  const targetKey = [view.handNumber, view.auction.length,minimum].join('/');
+  if (lastTargetKey !== targetKey) {
+    chosenTarget = minimum;
+    lastTargetKey = targetKey;
+  }
+  const limits = node('p','limits','Minimo ' + minimum + ' · massimo 120 punti');
+  const stake = node('div','stake');
+  const label = node('label','','Totale');
+  label.htmlFor = 'target-points';
+  const field = node('input');
+  field.type = 'number';
+  field.id = 'target-points';
+  field.min = String(minimum);
+  field.max = '120';
+  field.step = '1';
+  field.value = String(chosenTarget);
+  field.disabled = !enabled;
+  const chip = object('token', {type:'bid',rank:2,target:chosenTarget}, 'Offri ' + chosenTarget + ' punti', enabled);
+  function update() {
+    const value = field.valueAsNumber;
+    const valid = Number.isInteger(value) && value >= minimum && value <= 120;
+    chip.disabled = !enabled || !valid;
+    chip.textContent = valid ? String(value) : '·';
+    if (valid) {
+      chosenTarget = value;
+      bindAction(chip, {type:'bid', rank:2, target:value});
+      chip.title = 'Offri ' + value + ' punti';
+      chip.setAttribute('aria-label',chip.title);
+    }
+  }
+  field.addEventListener('input',update);
+  function adjust(by) {
+    field.value = String(Math.max(minimum,Math.min(120,(field.valueAsNumber || minimum) + by)));
+    update();
+  }
+  chip.addEventListener('wheel', event => { if (!enabled) return; event.preventDefault(); adjust(event.deltaY < 0 ? 1 : -1); }, { passive:false });
+  const changes = node('div','adjust');
+  for (const change of [1,5,10]) {
+    const unit = node('button','increment','+' + change);
+    unit.type = 'button';
+    unit.disabled = !enabled;
+    unit.title = 'Aggiungi ' + change + ', clic destro per togliere';
+    unit.addEventListener('click',() => adjust(change));
+    unit.addEventListener('contextmenu',event => { event.preventDefault(); if (enabled) adjust(-change); });
+    changes.append(unit);
+  }
+  update();
+  stake.append(label,field,chip);
+  parent.append(limits,stake,changes);
+}
+
+function renderPanel(canAct) {
+  const [phaseLabel,title,status] = instruction();
+  byId('phase-label').textContent = phaseLabel;
+  byId('panel-title').textContent = title;
+  byId('status').textContent = status;
+  const actions = byId('actions');
+  actions.replaceChildren();
+  if (displayTrick) return;
+  const legal = canAct ? legalActions(view) : [];
+  if (view.phase === 'auction') {
+    if (view.bid?.rank === 2) pointControls(actions,canAct);
+    else {
+      const samples = node('div','samples');
+      for (const rank of ranks) {
+        const sample = object('sample',{type:'bid',rank,target:61}, 'Chiama ' + rankName(rank), legal.some(a => a.rank === rank));
+        sample.append(node('b','',indices[rank] ?? String(rank)),node('small','',rankName(rank)));
+        samples.append(sample);
+      }
+      actions.append(samples);
+    }
+    const pass = object('token pass',{type:'pass'},'Passa per questa asta',canAct);
+    pass.textContent = 'Passo';
+    actions.append(pass);
+  } else if (view.phase === 'declare' && canAct) {
+    const choices = node('div','suits');
+    for (const suit of suits) {
+      const button = object('suit',{type:'declare',suit},'Chiama ' + suit,true);
+      button.append(asset(suit,true),node('span','',suit));
+      choices.append(button);
+    }
+    actions.append(choices);
+  } else if (legal.some(action => action.type === 'next')) {
+    const button = object('new-deal',{type:'next'},'Distribuisci',true);
+    button.textContent = view.phase === 'finished' ? 'Nuova sessione' : view.phase === 'redeal' ? 'Ridistribuisci' : 'Mano successiva';
+    button.setAttribute('aria-label',button.textContent);
+    actions.append(button);
+  }
+  if (canAct && ['auction','declare','play'].includes(view.phase)) {
+    actions.append(node('p','gesture-hint', 'Trascina al centro o fai clic.'));
+  }
+}
+
+function renderRecord() {
+  const contract = byId('contract');
+  contract.replaceChildren();
+  if (view.calledCard) {
+    const icon = asset(view.trump,true);
+    icon.className = 'seal-img';
+    contract.append(icon, document.createTextNode(cards[view.calledCard].label + ' · ' + view.bid.target + ' punti'));
+  } else {
+    contract.textContent = view.bid ? rankName(view.bid.rank) + ' a ' + view.bid.target + ' · ' + names[view.bid.seat] : 'Ancora da assegnare';
+  }
+  byId('partners').textContent = view.caller === null ? '' :
+    (view.caller === 0 ? 'Chiami tu' : 'Chiama ' + names[view.caller]) + ' · ' + (view.revealed === null ? 'carta chiamata non ancora giocata' :
+      view.revealed === view.caller ? 'in solitaria' : view.revealed === 0 ? 'il socio sei tu' : 'socio ' + names[view.revealed]);
+  const log = byId('auction-log');
+  let rows;
+  if (view.phase === 'auction' || view.phase === 'declare' || view.phase === 'redeal') {
+    byId('log-title').textContent = 'Verbale d’asta';
+    rows = [...view.auction].reverse().map(action => [names[action.seat],action.type === 'pass' ? 'Passo' : rankName(action.rank) + ' a ' + action.target]);
+  } else {
+    byId('log-title').textContent = 'Prese raccolte';
+    rows = view.history.map((trick,index) => [(index + 1) + '. ' + names[trick.winner], trick.points + ' punti']).reverse();
+  }
+  log.replaceChildren(...rows.map(([left,right]) => {
+    const row = node('div','log-line');
+    row.append(node('span','',left),node('span','',right));
+    return row;
+  }));
+  if (!rows.length) log.textContent = view.calledCard ? 'In corso la prima presa.' : 'In attesa della prima offerta.';
+  const showDelta = view.result && !displayTrick;
+  byId('scores').replaceChildren(...names.map((name,seat) => ({name, seat, score:view.scores[seat]}))
+    .sort((a,b) => b.score - a.score).map(({name,seat,score}) => {
+      const line = node('li');
+      line.append(node('span','',name),node('span','',signed(score) + (showDelta ? ' (' + signed(view.result.delta[seat]) + ')' : '')));
+      return line;
+    }));
+  if (showDelta && !showingResult) byId('scorebook').open = true;
+  showingResult = Boolean(showDelta);
+}
+
+function inputKey(control) {
+  const action = actionMap.get(control);
+  if (action) return [action.type, action.card, action.rank, action.suit].join('/');
+  return control.id || control.title;
+}
+
+function rememberFocus() {
+  const focused = document.activeElement;
+  if (focused === byId('status')) return;
+  const group = focused?.closest('#actions, #hand');
+  if (!group) { focusBookmark = null; return; }
+  const controls = [...group.querySelectorAll('button,input')];
+  focusBookmark = { key:inputKey(focused), index:controls.indexOf(focused), group:group.id };
+}
+
+function restoreFocus() {
+  if (!focusBookmark) return;
+  const { group, key, index } = focusBookmark;
+  const enabled = selector => [...byId(selector).querySelectorAll('button:enabled,input:enabled')];
+  const controls = enabled(group);
+  const next = controls.find(control => inputKey(control) === key)
+    ?? controls[Math.max(0, Math.min(index, controls.length - 1))]
+    ?? enabled(group === 'hand' ? 'actions' : 'hand')[0]
+    ?? byId('status');
+  next.focus({ preventScroll:true });
+}
+
+function render(newCard) {
+  if (!view || !active) return;
+  rememberFocus();
+  const stage = byId('stage');
+  stage.dataset.phase = view.phase;
+  stage.dataset.turn = String(view.turn);
+  const canAct = view.turn === 0 && !busy && !displayTrick;
+  byId('hand-number').textContent = 'Mano ' + view.handNumber + ' di 5';
+  byId('folio').textContent = String(view.handNumber).padStart(2,'0') + ' / 05';
+  renderSeats();
+  renderCenter(newCard);
+  renderHand(canAct);
+  renderPanel(canAct);
+  renderRecord();
+  restoreFocus();
+  paintScene();
+  notice();
+}
+
+function clearTimer() {
+  if (pending) clearTimeout(pending.id);
+  pending = null;
+}
+function arm(delay, callback) {
+  clearTimer();
+  const speed = accelerated ? 4 : 1;
+  const ticket = { delay, speed, start:performance.now(), callback };
+  ticket.id = setTimeout(() => {
+    if (pending !== ticket) return;
+    pending = null;
+    callback();
+  }, delay / speed);
+  pending = ticket;
+}
+function accelerate(fast) {
+  if (accelerated === fast) return;
+  accelerated = fast;
+  if (pending) {
+    const remaining = Math.max(0, pending.delay - (performance.now() - pending.start) * pending.speed);
+    arm(remaining,pending.callback);
+  }
+}
+function stopHold() {
+  clearTimeout(hold);
+  holdPointer = null;
+  accelerate(false);
+}
+function advance() {
+  if (!active || busy || pending || !view || document.hidden || rules.open) return;
+  if (displayTrick) {
+    arm(reduced.matches ? 750 : 1500, () => {
+      displayTrick = null;
+      render();
+      advance();
+    });
+  } else if (view.turn !== 0 && ['auction','declare','play'].includes(view.phase)) {
+    const expected = stateRef, seat = view.turn;
+    const decision = choose(viewFor(expected,seat));
+    arm(reduced.matches ? 125 : 840, () => { void commit(seat,decision,expected); });
+  }
+}
+function sameDeal(a,b) {
+  return a && a.handNumber === b.handNumber && a.dealer === b.dealer;
+}
+function synchronize() {
+  if (!table || !active || busy) return;
+  let newest;
+  if (stateRef !== table.state) {
+    clearTimer();
+    cancelGrip(false);
+    const before = view;
+    stateRef = table.state;
+    view = viewFor(stateRef,0);
+    displayTrick = null;
+    if (sameDeal(before,view)) {
+      if (view.history.length === before.history.length + 1 && !view.trick.length) {
+        displayTrick = view.history.at(-1);
+        newest = displayTrick.plays.at(-1).card;
+      } else if (view.trick.length === before.trick.length + 1) newest = view.trick.at(-1).card;
+    } else {
+      byId('scorebook').open = false;
+      lastTargetKey = '';
+    }
+    render(newest);
+  } else {
+    paintScene();
+    notice();
+  }
+  advance();
+}
+async function commit(seat,action,expected) {
+  if (busy || !active || stateRef !== expected || !action || table.state !== expected) return;
+  busy = true;
+  clearTimer();
+  actionMessage = '';
+  try {
+    if (await table.act(seat,action,expected) && active) sound(action.type);
+  } catch {
+    actionMessage = 'La mossa non è stata completata. Riprova.';
+  } finally {
+    busy = false;
+    if (active) synchronize();
+    playedOrigin = null;
+  }
+}
+async function refresh() {
+  if (!table || !active) return;
+  const visit = lifecycle;
+  try { await table.refresh(); }
+  catch { actionMessage = 'Impossibile rileggere il salvataggio locale.'; }
+  if (visit === lifecycle && active) synchronize();
+}
+
+function inside(x,y) {
+  const box = drop.getBoundingClientRect();
+  return x >= box.left && x <= box.right && y >= box.top && y <= box.bottom;
+}
+function cloneObject(source, box) {
+  const clone = source.cloneNode(true);
+  clone.removeAttribute('id');
+  for (const key of Object.keys(clone.dataset)) delete clone.dataset[key];
+  clone.classList.remove('drag-source');
+  clone.classList.add('drag-ghost');
+  clone.disabled = true;
+  clone.tabIndex = -1;
+  clone.setAttribute('aria-hidden','true');
+  Object.assign(clone.style,{ left:box.left+'px', top:box.top+'px', width:box.width+'px', height:box.height+'px', maxWidth:'none' });
+  document.body.append(clone);
+  motionClones.add(clone);
+  return clone;
+}
+function discard(clone) {
+  if (!clone) return;
+  clone.remove();
+  motionClones.delete(clone);
+}
+function glide(clone,box,toX,toY) {
+  if (!clone) return;
+  if (reduced.matches || !clone.animate) { discard(clone); return; }
+  const animation = clone.animate([
+    {left:box.left+'px',top:box.top+'px',opacity:.88},
+    {left:toX+'px',top:toY+'px',opacity:.03},
+  ],{duration:210,easing:'ease-out'});
+  animation.onfinish = animation.oncancel = () => discard(clone);
+}
+function fly(source) {
+  if (reduced.matches) return;
+  const start = source.getBoundingClientRect(), end = drop.getBoundingClientRect();
+  const clone = cloneObject(source,start);
+  glide(clone,start,end.left+(end.width-start.width)/2,end.top+(end.height-start.height)/2);
+}
+function cancelGrip(animateBack) {
+  if (!grip) return;
+  const { source, clone, box, pointer, moved } = grip;
+  grip = null;
+  if (moved || animateBack) suppressClick.add(source);
+  source.classList.remove('drag-source');
+  drop.classList.remove('targeted');
+  if (source.hasPointerCapture(pointer)) source.releasePointerCapture(pointer);
+  if (animateBack && clone) glide(clone,clone.getBoundingClientRect(),box.left,box.top);
+  else discard(clone);
+}
+// Due pressioni ravvicinate nello stesso punto possono colpire due oggetti diversi
+// quando il mazzo viene sostituito dalle carte campione della nuova mano.
+function markDealGesture(action,x,y) {
+  if (action.type === 'next') dealGesture = {x,y,until:performance.now() + 500};
+}
+function repeatedDealGesture(event) {
+  return view?.phase === 'auction' && dealGesture && performance.now() <= dealGesture.until
+    && Math.hypot(event.clientX - dealGesture.x,event.clientY - dealGesture.y) <= 10;
+}
+document.addEventListener('pointerdown',event => {
+  unlock();
+  if (!event.isPrimary || event.button !== 0 || !active) return;
+  const source = event.target.closest('button[data-action]');
+  if (source && !source.disabled && !grip && !busy && !displayTrick) {
+    if (repeatedDealGesture(event)) {
+      suppressClick.add(source);
+      event.preventDefault();
+      return;
+    }
+    suppressClick.delete(source);
+    grip = {source, pointer:event.pointerId, x:event.clientX, y:event.clientY,
+      box:source.getBoundingClientRect(), expected:stateRef, action:actionMap.get(source), moved:false};
+    source.setPointerCapture(event.pointerId);
+  } else if (drop.contains(event.target) && (pending || displayTrick)) {
+    holdPointer = event.pointerId;
+    drop.setPointerCapture(event.pointerId);
+    hold = setTimeout(() => accelerate(true),270);
+  }
+});
+document.addEventListener('pointermove',event => {
+  if (!grip || grip.pointer !== event.pointerId) return;
+  const dx = event.clientX-grip.x, dy = event.clientY-grip.y;
+  if (!grip.moved && Math.hypot(dx,dy) < 6) return;
+  if (!grip.moved) {
+    grip.moved = true;
+    grip.clone = cloneObject(grip.source,grip.box);
+    grip.source.classList.add('drag-source');
+  }
+  grip.clone.style.left = (grip.box.left + dx) + 'px';
+  grip.clone.style.top = (grip.box.top + dy) + 'px';
+  drop.classList.toggle('targeted',inside(event.clientX,event.clientY));
+});
+document.addEventListener('pointerup',event => {
+  if (holdPointer === event.pointerId) stopHold();
+  if (!grip || grip.pointer !== event.pointerId) return;
+  const { action, expected, moved, x, y } = grip;
+  const accepted = moved && inside(event.clientX,event.clientY);
+  if (accepted) markDealGesture(action,x,y);
+  if (accepted && action.type === 'play') playedOrigin = { card:action.card, box:grip.clone.getBoundingClientRect() };
+  cancelGrip(moved && !accepted);
+  if (accepted) void commit(0,action,expected);
+});
+document.addEventListener('pointercancel',() => { stopHold(); cancelGrip(true); });
+document.addEventListener('lostpointercapture',event => {
+  if (grip?.pointer === event.pointerId) cancelGrip(true);
+  if (holdPointer === event.pointerId) stopHold();
+});
+document.addEventListener('click', event => {
+  const source = event.target.closest('button[data-action]');
+  if (!source || source.disabled || (event.detail && (suppressClick.has(source) || repeatedDealGesture(event))) || busy || displayTrick) return;
+  const action = actionMap.get(source);
+  if (!action) return;
+  if (event.detail) markDealGesture(action,event.clientX,event.clientY);
+  unlock();
+  if (action.type === 'play') playedOrigin = { card:action.card, box:source.getBoundingClientRect() };
+  else fly(source);
+  void commit(0,action,stateRef);
+});
+document.addEventListener('keydown',event => {
+  if (event.key === 'Escape' && grip) { cancelGrip(true); event.preventDefault(); }
+  if (event.repeat && event.key === 'Enter' && event.target.closest('button[data-action]')) event.preventDefault();
+  if (event.key === 'Enter' || event.key === ' ') unlock();
+});
+byId('book').addEventListener('click',() => { clearTimer(); stopHold(); cancelGrip(false); rules.showModal(); });
+rules.addEventListener('close',advance);
+byId('audio').addEventListener('click',() => {
+  muted = !muted;
+  try { localStorage.setItem(uiKey,muted ? 'off' : 'on'); } catch { /* Preferenza per questa visita. */ }
+  updateAudio();
+  unlock();
+});
+function suspend() {
+  clearTimer();
+  stopHold();
+  cancelGrip(false);
+  for (const clone of motionClones) discard(clone);
+}
+addEventListener('blur',() => { stopHold(); cancelGrip(false); });
+document.addEventListener('visibilitychange',() => {
+  if (document.hidden) suspend();
+  else void refresh();
+});
+addEventListener('pagehide',() => {
+  active = false;
+  lifecycle++;
+  suspend();
+  scene?.dispose();
+  scene = null;
+  if (audio) void audio.suspend().catch(() => {});
+});
+addEventListener('pageshow',event => {
+  if (!event.persisted) return;
+  active = true;
+  lifecycle++;
+  sceneMessage = '';
+  void refresh();
+});
+updateAudio();
+try {
+  table = await openTable(synchronize);
+  synchronize();
+} catch (error) {
+  byId('status').textContent = 'Impossibile aprire il tavolo. Ricarica la pagina per riprovare.';
+  console.error('Apertura del tavolo non riuscita.',error);
+}

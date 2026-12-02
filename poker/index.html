@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111c1a">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <title>Poker a cinque carte | BrowserGames</title>
+</head>
+<body>
+  <main>
+    <header class="mast">
+      <a id="exit" href="../index.html">← Raccolta</a>
+      <div class="brand"><div class="mark" aria-hidden="true"><i></i><i></i><i></i></div><div><small>FIVE CARD DRAW</small><h1>Poker</h1></div></div>
+      <nav aria-label="Oggetti del tavolo">
+        <button id="book" aria-haspopup="dialog">Regole</button>
+        <button id="audio" aria-pressed="false">Suono</button>
+        <button id="restart" title="Nuova sessione" aria-label="Nuova sessione">↻</button>
+      </nav>
+    </header>
+    <div class="layout">
+      <section id="arena" aria-label="Tavolo a quattro posti">
+        <canvas id="scene" aria-hidden="true"></canvas>
+        <div class="rim" aria-hidden="true"></div>
+        <div class="game-info"><span id="hand-number"></span><span class="dot">◆</span><span id="phase"></span></div>
+        <div class="seat left" id="seat-1"></div>
+        <div class="seat north" id="seat-2"></div>
+        <div class="seat right" id="seat-3"></div>
+        <div id="center">
+          <button id="pot-zone" aria-label="Deposita la puntata nel piatto">
+            <span class="pot-stack" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span><small>Piatto</small><strong id="pot">0</strong></span>
+          </button>
+          <button id="felt" disabled title="Bussa sul panno per dare la parola">Bussa sul panno</button>
+        </div>
+        <div id="exchange-group" hidden>
+          <button id="exchange" aria-label="Consegna insieme le carte selezionate"><span class="exchange-icon" aria-hidden="true">⇄</span><span id="exchange-label">Mano servita</span></button>
+          <span id="exchange-note"></span>
+        </div>
+        <button id="deck" hidden><span class="deck-object" aria-hidden="true"></span><span id="deck-label"></span></button>
+        <div class="seat south" id="seat-0"></div>
+        <div id="hand" aria-label="Le tue carte"></div>
+        <div id="fold-zone"><button id="fold-hand" title="Solleva la mano coperta" aria-label="Prepara l’abbandono"><span class="mini-hand" aria-hidden="true"></span></button><button id="muck" title="Lascia la mano coperta qui">Abbandona</button></div>
+      </section>
+      <aside class="rail" aria-label="Puntate e azioni">
+        <section class="turn-panel"><small class="eyebrow">Al tavolo</small><h2 id="heading">Distribuzione</h2><p id="status" role="status" aria-live="polite"></p><button id="show-gesture" title="Mostra il gesto da compiere">Mostra il gesto</button></section>
+        <section id="wallet" inert aria-labelledby="wallet-title">
+          <div class="title-row"><h2 id="wallet-title">Le tue fiches</h2><span id="balance"></span></div>
+          <div class="chip-rack">
+            <button data-denom="1" class="chip ivory" aria-label="Aggiungi una fiche">1</button>
+            <button data-denom="5" class="chip red" aria-label="Aggiungi cinque fiches">5</button>
+            <button data-denom="10" class="chip blue" aria-label="Aggiungi dieci fiches">10</button>
+            <button id="stack" title="Afferra la base della pila per l’all-in">Tutte</button>
+          </div>
+          <div class="amount-row"><button id="less" aria-label="Togli una fiche">−1</button><button id="tray" title="Trascina la puntata nel piatto o fai clic per confermare"><small>Puntata</small><strong id="draft">0</strong></button><button id="clear" aria-label="Annulla la puntata preparata">Azzera</button></div>
+          <div id="bounds"></div><button id="call">Chiama</button>
+        </section>
+        <section class="journal"><div class="title-row"><h2 id="journal-title">La mano</h2><span id="ante">Ante 2</span></div>
+          <ol id="log" aria-labelledby="journal-title"></ol>
+          <div id="result" hidden><div id="winners"></div><button id="details" aria-haspopup="dialog">Vedi piatti e mani</button></div>
+        </section>
+      </aside>
+    </div>
+    <footer><span id="notice" role="status"></span><button id="retry" hidden>Riprova il salvataggio</button><span>52 carte <i>◆</i> 4 posti <i>◆</i> 1 cambio</span></footer>
+  </main>
+  <dialog id="rules"><button class="close" aria-label="Chiudi">×</button><small class="eyebrow">Il libretto del tavolo</small><h2>Poker a cinque carte</h2>
+    <p>Quattro giocatori iniziano con 40 fiches. Ogni mano prevede un ante di 2, cinque carte private, un giro di puntate, un cambio e un secondo giro. Inizia il posto a sinistra del mazziere.</p>
+    <h3>Sul panno</h3><p>Bussa per dare la parola. Per puntare prepara le fiches nel piattino e trascinalo sul piatto, oppure fai clic sul piattino. La cifra è il tuo impegno totale nel giro. La rotellina, il tasto −1 e Azzera correggono la scelta. Trascina la pila «Tutte» per l’all-in. Per ritirarti porta la mano coperta nella fessura «Abbandona», oppure seleziona la mano e poi la fessura.</p>
+    <h3>Il cambio</h3><p>Sfila le carte sul vassoio del cambio oppure selezionale con un clic. Ripeti il gesto per riprendere una carta. Consegna il gruppo al centro o fai clic sul vassoio per confermare, anche vuoto. Gli altri giocatori vedono solo quante carte hai cambiato.</p>
+    <h3>Puntate e premi</h3><p>Si può aprire da 2 con qualsiasi mano. Un rilancio pieno aumenta la posta almeno dell’ultimo rialzo pieno. Un all-in più corto resta valido; il diritto a rilanciare si riapre quando gli aumenti affrontati raggiungono un rialzo pieno. Ai piatti laterali partecipano solo i giocatori che ne hanno coperto la posta e sono ancora in mano. Le fiches senza chiamata tornano al proprietario.</p>
+    <p>Allo showdown si scoprono le mani da sinistra del mazziere. In ordine crescente valgono carta alta, coppia, doppia coppia, tris, scala, colore, full, poker e scala colore. L’asso vale anche 1 nella scala A–2–3–4–5. A parità contano tutte le carte di spareggio, poi si divide. Le fiches dispari vanno in senso orario da sinistra del mazziere.</p>
+    <p>La sessione termina dopo otto mani, quando esaurisci le fiches o resta un unico giocatore. La classifica segue il saldo. Dal mazzo puoi iniziare la mano successiva o una rivincita. Tieni premuto il panno durante i turni avversari per accelerare. Il libretto mette in pausa il gioco.</p>
+  </dialog>
+  <dialog id="report"><button class="close" aria-label="Chiudi">×</button><small class="eyebrow">Resoconto del tavolo</small><h2 id="report-title"></h2><div id="report-body"></div></dialog>
+  <dialog id="confirm"><button class="close" aria-label="Annulla">×</button><h2>Nuova sessione?</h2><p>Ricomincerai con 40 fiches. La sessione corrente sarà sostituita.</p><div class="dialog-actions"><button class="close-other">Continua a giocare</button><button id="restart-yes">Distribuisci</button></div></dialog>
+  <div id="ghost" hidden aria-hidden="true"></div><div id="demo" hidden aria-hidden="true">☞</div>
+  <script type="module" src="src/ui.js"></script>
+</body>
+</html>

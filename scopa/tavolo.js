@@ -1,0 +1,1091 @@
+(() => {
+  const table = document.querySelector('.table');
+  const canvas = table.querySelector('canvas');
+  const status = table.querySelector('.status');
+  const dealStatus = document.querySelector('.deal-status');
+  const playStatus = document.querySelector('.play-status');
+  const esitoPartita = table.querySelector('#esito-partita');
+  const segnapunti = table.querySelector('.segnapunti');
+  const totaleTu = segnapunti.querySelector('[data-totale="player"]');
+  const totaleAvversario = segnapunti.querySelector('[data-totale="opponent"]');
+  const mazzoSuccessivo = table.querySelector('.mazzo-successivo');
+  const conteggio = table.querySelector('.pannello-conteggio');
+  const registro = document.querySelector('.registro');
+  const elencoSmazzate = registro.querySelector('.smazzate');
+  const rivincita = registro.querySelector('.rivincita');
+  const statoSalvataggio = document.querySelector('.stato-salvataggio');
+  const campanello = table.querySelector('.campanello');
+  const audio = creaAudioScopa();
+  const comandiPartita = [mazzoSuccessivo, rivincita];
+  const revisioniComandi = new WeakMap();
+  const deckLabel = table.querySelector('[data-position="deck"]');
+  const tallonePos = { x: -.531, z: -.129, rotation: -.12 };
+  const pileLabels = { player: table.querySelector('[data-position="left"]'),
+    opponent: table.querySelector('[data-position="right"]') };
+  const select = document.querySelector('#layout');
+  const description = document.querySelector('#layout-description');
+  const preview = new URLSearchParams(location.search).get('prova') === '1';
+  const positions = {
+    opponent: [0, .032, -.443],
+    player: [0, 0, .498],
+    left: [-.510, 0, .224],
+    right: [.630, 0, -.024],
+    deck: [-.531, 0, -.227],
+  };
+  const piles = {
+    player: { x: -.531, z: .119, rotation: -.15, direction: -1 },
+    opponent: { x: .531, z: -.129, rotation: .12, direction: 1 },
+  };
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+
+  // Posizioni campione fisse per la modalità di prova degli ingombri.
+  const sample = [
+    'coppe-1', 'spade-5', 'denari-7', 'bastoni-10', 'coppe-8', 'bastoni-3', 'denari-2', 'spade-9',
+    'spade-4', 'bastoni-1', 'coppe-7', 'denari-6', 'spade-2', 'coppe-9', 'bastoni-6', 'denari-8',
+    'bastoni-7', 'coppe-4', 'spade-8', 'denari-1', 'bastoni-4', 'denari-9', 'spade-7', 'coppe-3',
+  ];
+  const catalog = new Map(ScopaCards.cards.map(card => [card.id, card]));
+  const salvataggio = creaSalvataggioScopa(catalog);
+  const storia = [];
+  const sampleHand = ['coppe-6', 'spade-1', 'denari-10'].map(id => catalog.get(id));
+  const gl = canvas.getContext('webgl', { alpha: true });
+  const art = gl && createScopaArt();
+  let renderer;
+  let frame = null;
+  let running = false;
+  let cardCount = 12;
+  let mazziere;
+  let apertura;
+  let generatore;
+  let migrazionePendente = false;
+  let azioneInAttesa = null;
+  let archivioLetto = false;
+  let revisioneVista = 0;
+  const totali = { player: 0, opponent: 0 };
+  let vincitore = null;
+  let timer = null;
+  let gesto = null;
+  let scelta = null;
+  let mossaAvversario = null;
+  let raccoltaInCorso = null;
+  let pressione = null;
+  const cardWidth = .068;
+  const cardLength = .10625;
+  const markPadding = .006;
+  const cardY = .001;
+  const flightTime = 420;
+  const markerSlideTime = 180;
+  const settleTime = 140;
+  const revealTime = 400;
+  const displayTime = 240;
+  const holdTime = 200;
+  const observer = new ResizeObserver(schedule);
+
+  for (const label of table.querySelectorAll('[data-position]')) {
+    const [left, top] = scopaCamera.project(...positions[label.dataset.position]);
+    label.style.left = left + '%';
+    label.style.top = top + '%';
+  }
+  const cimaTallone = stackLayer(tallonePos, 4);
+  const [mazzoLeft, mazzoTop] = scopaCamera.project(cimaTallone.x, cimaTallone.y, cimaTallone.z);
+  mazzoSuccessivo.style.left = mazzoLeft + '%';
+  mazzoSuccessivo.style.top = mazzoTop + '%';
+  const [campanelloLeft, campanelloTop] = scopaCamera.project(.690, .021, .257);
+  campanello.style.left = campanelloLeft + '%';
+  campanello.style.top = campanelloTop + '%';
+
+  function attivaAudio(event) {
+    if (event.isTrusted && !campanello.hidden && !campanello.contains(event.target)) audio.attiva();
+  }
+  document.addEventListener('pointerdown', attivaAudio);
+  document.addEventListener('keydown', attivaAudio);
+  campanello.addEventListener('click', event => {
+    if (!event.isTrusted) return;
+    const muto = campanello.getAttribute('aria-pressed') === 'false';
+    const nome = muto ? 'Riattiva audio' : 'Silenzia audio';
+    campanello.setAttribute('aria-pressed', String(muto));
+    campanello.title = nome;
+    audio.impostaMuto(muto);
+    if (!muto) audio.contatto();
+  });
+
+  function paint(time) {
+    let mossaElapsed = 0;
+    if (mossaAvversario) {
+      mossaElapsed = tempoAnimazione(mossaAvversario, time, true);
+      if (mossaElapsed >= revealTime / 2 && !mossaAvversario.scoperta) {
+        // Dopo una pausa del browser, mostra comunque il giro prima della raccolta.
+        if (mossaElapsed >= revealTime) {
+          mossaAvversario.elapsed = mossaElapsed = revealTime / 2;
+        }
+        mossaAvversario.scoperta = true;
+        showOpening();
+      }
+      if (mossaElapsed >= revealTime + displayTime) {
+        raccoltaInCorso = mossaAvversario.raccolta;
+        mossaAvversario = null;
+        if (!raccoltaInCorso) {
+          audio.contatto();
+          terminaMovimento();
+        }
+        else showOpening();
+      }
+    }
+    let elapsed = 0;
+    if (raccoltaInCorso) {
+      elapsed = tempoAnimazione(raccoltaInCorso, time, raccoltaInCorso.accelerabile);
+      const appenaArrivata = elapsed >= raccoltaInCorso.arrival && !raccoltaInCorso.landed;
+      if (appenaArrivata) {
+        raccoltaInCorso.landed = true;
+        audio.contatto(raccoltaInCorso.cards.length);
+      }
+      if (elapsed >= raccoltaInCorso.duration) {
+        raccoltaInCorso = null;
+        terminaMovimento();
+        elapsed = 0;
+      } else if (appenaArrivata) {
+        showOpening();
+      }
+    }
+    const { width, height } = canvas.getBoundingClientRect();
+    const density = Math.min(window.devicePixelRatio || 1, 2);
+    const pixelsWide = Math.max(1, Math.round(width * density));
+    const pixelsHigh = Math.max(1, Math.round(height * density));
+    if (canvas.width !== pixelsWide) canvas.width = pixelsWide;
+    if (canvas.height !== pixelsHigh) canvas.height = pixelsHigh;
+    renderer.begin(canvas.width, canvas.height);
+    const { draw } = renderer;
+
+    draw('shade', 0, -.065, .075, 1.74, 1.16);
+    const opponentHeight = .33;
+    const opponentWidth = opponentHeight * art.opponent.width / art.opponent.height;
+    draw('opponent', 0, -.007, -.524, opponentWidth, opponentHeight, { upright: true });
+    for (const y of [-.027, -.022, -.016, -.010]) {
+      draw('wood', 0, y, 0, 1.48, .95, { brightness: .48 + (y + .027) * 10 });
+    }
+    draw('wood', 0, -.005, 0, 1.48, .95);
+    draw('felt', 0, 0, 0, 1.33, .84);
+
+    const inVolo = raccoltaInCorso && elapsed < raccoltaInCorso.arrival;
+    const flying = inVolo ? collectionLayout(elapsed) : [];
+    const giocata = mossaAvversario && posizioneMossaAvversario(mossaElapsed);
+    // Le ombre cadono sul panno. Le carte in volo passano sopra le pile.
+    for (const { x, z, rotation } of flying) drawCardShadow(x, z, rotation);
+    if (giocata) {
+      drawCardShadow(giocata.x, giocata.z, giocata.rotation);
+      const progress = mossaAvversario.raccolta ? 0 : ease((mossaElapsed - revealTime / 2) / (revealTime / 2));
+      for (const { face, from, to } of mossaAvversario.remaining) {
+        const { x, y, z, rotation } = interpolate(from, to, progress);
+        const mark = mossaAvversario.scoperta && apertura.ultimaGiocata.presa?.includes(face) ? 'target' : null;
+        placeCard(face, x, z, rotation, y, mark);
+      }
+    } else if (raccoltaInCorso) {
+      // Solo le carte della presa si muovono prima dell'arrivo alla pila.
+      const progress = ease((elapsed - raccoltaInCorso.arrival) / settleTime);
+      for (const { face, from, to } of raccoltaInCorso.remaining) {
+        const { x, y, z, rotation } = interpolate(from, to, progress);
+        placeCard(face, x, z, rotation, y);
+      }
+    } else {
+      const crowded = preview && cardCount === 24;
+      const cards = preview ? sample.slice(0, cardCount).map(id => catalog.get(id)) : apertura?.centro ?? [];
+      for (const { card, x, z } of centerLayout(cards, crowded)) {
+        const mark = scelta?.bersagli.has(card) ? 'selected' : scelta?.disponibili.has(card) ? 'target'
+          : !scelta && ultimaCalata(card) ? 'calata' : null;
+        placeCard(card, x, z, 0, cardY, mark);
+      }
+      const hand = preview ? sampleHand : apertura?.mani.player ?? [];
+      const oppositeCount = preview ? sampleHand.length : apertura?.mani.opponent.length ?? 0;
+      for (const { x, z, rotation, y } of oppositeLayout(oppositeCount)) placeCard('back', x, z, rotation, y);
+      for (const { card, x, z, rotation, y } of handLayout(hand)) {
+        if (gesto?.card !== card || scelta) {
+          const mark = scelta?.pronta && scelta.carta === card ? 'target' : null;
+          placeCard(card, x, z, rotation, y, mark);
+        }
+      }
+    }
+    if (preview) {
+      stack(-.531, .119, -.15);
+      stack(.531, -.129, .12);
+    } else {
+      if (!apertura || apertura.tallone.length || !mazzoSuccessivo.hidden) {
+        const pronto = !mazzoSuccessivo.hidden;
+        stack(tallonePos.x, tallonePos.z, tallonePos.rotation, pronto ? 5 : apertura?.tallone.length, pronto);
+      }
+      for (const posto of ['player', 'opponent']) {
+        const collecting = inVolo && raccoltaInCorso.posto === posto;
+        const visible = mossaAvversario?.prima ?? (collecting ? raccoltaInCorso.prima : apertura);
+        if (visible?.raccolte[posto].length) {
+          const markerCount = (mossaAvversario ? visible : apertura).scope[posto].length;
+          drawCapturePile(piles[posto], visible, posto, markerCount, ease(elapsed / markerSlideTime));
+        }
+      }
+      if (timer === null && !azioneInAttesa && !mossaAvversario && !raccoltaInCorso) {
+        if (!mazziere) esegui(iniziaPartita);
+        else if (migrazionePendente || apertura?.turno === null && !apertura.conteggio) {
+          esegui(consolidaPosizione);
+        } else if (apertura === null) pianifica(nuovaApertura, 400);
+        else if (apertura.re >= 3) pianifica(ritiraCarte, 1800);
+        else if (apertura.turno === 'opponent') pianifica(giocaAvversario, 1200);
+      }
+    }
+    if (gesto && !scelta) {
+      placeCard(gesto.card, gesto.x, gesto.z, gesto.rotation, gesto.moved ? .025 : .015);
+    }
+    if (giocata) {
+      drawMovingCard(giocata);
+      schedule();
+    } else if (raccoltaInCorso) {
+      for (const carta of flying) drawMovingCard(carta);
+      schedule();
+    }
+  }
+
+  function ultimaCalata(card) {
+    const ultima = apertura?.ultimaGiocata;
+    return ultima?.carta === card && !ultima.presa;
+  }
+
+  function tempoAnimazione(animazione, time, accelerabile) {
+    const previous = animazione.lastFrame ?? time;
+    const extra = accelerabile && pressione
+      ? 2 * Math.max(0, time - Math.max(previous, pressione.start + holdTime)) : 0;
+    animazione.lastFrame = time;
+    animazione.elapsed = (animazione.elapsed ?? 0) + time - previous + extra;
+    return animazione.elapsed;
+  }
+
+  function terminaMovimento() {
+    rilasciaPressione();
+    if (apertura.turno === null && !apertura.conteggio) esegui(() => consolidaPosizione(true));
+    showOpening();
+  }
+
+  function pianifica(azione, ritardo) {
+    timer = setTimeout(() => {
+      timer = null;
+      esegui(azione);
+    }, ritardo);
+  }
+
+  function centerLayout(cards, crowded = false) {
+    const columns = preview ? (crowded ? 8 : 6) : Math.min(Math.max(cards.length, 1), 6);
+    const rows = Math.ceil(cards.length / columns);
+    return cards.map((card, index) => {
+      const row = Math.floor(index / columns);
+      const count = Math.min(columns, cards.length - row * columns);
+      const x = (index % columns - (count - 1) / 2) * (crowded ? .102 : .120);
+      const z = (row - (rows - 1) / 2) * .137;
+      return { card, x, z, rotation: 0, y: cardY };
+    });
+  }
+
+  function handLayout(hand) {
+    return hand.map((card, index) => {
+      const offset = index - (hand.length - 1) / 2;
+      return { card, x: offset * .092, z: .339, rotation: offset * .07, y: scelta?.carta === card ? .025 : cardY };
+    });
+  }
+
+  function oppositeLayout(count) {
+    return Array.from({ length: count }, (_, index) => {
+      const offset = index - (count - 1) / 2;
+      return { x: offset * .090, z: -.328, rotation: -offset * .07, y: cardY };
+    });
+  }
+
+  function placeCard(face, x, z, rotation = 0, y = cardY, mark = null) {
+    drawCardShadow(x, z, rotation);
+    drawMovingCard({ face, x, y, z, rotation, mark });
+  }
+
+  function drawMovingCard({ face, x, y, z, rotation, roll, mark }) {
+    if (mark) renderer.draw(mark, x, y, z, cardWidth + 2 * markPadding, cardLength + 2 * markPadding, { rotation, roll });
+    renderer.draw(face, x, y, z, cardWidth, cardLength, { rotation, roll });
+  }
+
+  function drawCardShadow(x, z, rotation) {
+    renderer.draw('shade', x + .004, .0003, z + .006, .101, .141, { rotation });
+  }
+
+  function stack(x, z, rotation, count = 5, pronto = false) {
+    renderer.draw('shade', x + .006, .0003, z + .008, .124, .148, { rotation });
+    for (let layer = 0; layer < Math.min(count, 5); layer++) {
+      const position = stackLayer({ x, z, rotation }, layer);
+      if (pronto && layer === 4) drawMovingCard({ face: 'back', ...position, mark: 'target' });
+      else renderer.draw('back', position.x, position.y, position.z, cardWidth, cardLength,
+        { rotation, brightness: .68 + layer * .08 });
+    }
+  }
+
+  function stackLayer({ x, z, rotation }, layer) {
+    return { x: x + layer * .002, y: cardY + layer * .00034, z: z - layer * .0013, rotation };
+  }
+
+  function crosswise(pile, distance, count) {
+    // Con tre o più carte allarga il ventaglio entro lo spazio a lato del panno.
+    const spacing = count <= 2 ? .054 : Math.min(.066, .23 / (count - 1));
+    return { x: pile.x, y: .004, z: pile.z + pile.direction * distance * spacing,
+      rotation: pile.rotation + Math.PI / 2 };
+  }
+
+  function drawCapturePile(pile, state, posto, markerCount, progress) {
+    const markers = state.scope[posto];
+    // I marcatori precedenti fanno spazio al nuovo prima che arrivi sulla pila.
+    const positions = markers.map((card, index) => {
+      const from = crosswise(pile, markers.length - 1 - index, markers.length);
+      const to = crosswise(pile, markerCount - 1 - index, markerCount);
+      return { card, ...interpolate(from, to, progress) };
+    });
+    for (const { x, z, rotation } of positions) drawCardShadow(x, z, rotation);
+    stack(pile.x, pile.z, pile.rotation, state.raccolte[posto].length - markers.length);
+    for (const { card, x, y, z, rotation } of positions) {
+      renderer.draw(card, x, y, z, cardWidth, cardLength, { rotation });
+    }
+  }
+
+  function ease(ratio) {
+    const t = Math.max(0, Math.min(1, ratio));
+    return t * t * (3 - 2 * t);
+  }
+
+  function interpolate(from, to, progress) {
+    if (progress === 0) return from;
+    if (progress === 1) return to;
+    const axis = key => from[key] + (to[key] - from[key]) * progress;
+    return { x: axis('x'), y: axis('y'), z: axis('z'), rotation: axis('rotation') };
+  }
+
+  function remainingLayout(prima, prossima) {
+    function match(before, after, faceOf) {
+      const positions = new Map(before.map(position => [position.card, position]));
+      return after.filter(to => positions.has(to.card))
+        .map(to => ({ face: faceOf(to.card), from: positions.get(to.card), to }));
+    }
+    function covered(state) {
+      return oppositeLayout(state.mani.opponent.length)
+        .map((position, index) => ({ ...position, card: state.mani.opponent[index] }));
+    }
+    return [
+      ...match(centerLayout(prima.centro), centerLayout(prossima.centro), card => card),
+      ...match(covered(prima), covered(prossima), () => 'back'),
+      ...match(handLayout(prima.mani.player), handLayout(prossima.mani.player), card => card),
+    ];
+  }
+
+  function prepareCollection(prima, prossima, posto, sources, scopaCard = null) {
+    const pile = piles[posto];
+    const previousBacks = prima.raccolte[posto].length - prima.scope[posto].length;
+    const cards = sources.map((from, index) => {
+      const marker = from.card === scopaCard;
+      const to = marker ? crosswise(pile, 0, prossima.scope[posto].length)
+        : stackLayer(pile, Math.min(4, previousBacks + index));
+      return { from, to, marker, delay: index * 36 };
+    });
+    const remaining = remainingLayout(prima, prossima);
+    const arrival = flightTime + cards.at(-1).delay;
+    const settles = remaining.some(({ from, to }) => from.x !== to.x || from.z !== to.z);
+    return { posto, prima, cards, remaining, arrival, duration: arrival + (settles ? settleTime : 0) };
+  }
+
+  function preparaMossaAvversario(prima, prossima, from, raccolta) {
+    const { carta, presa } = prossima.ultimaGiocata;
+    const to = presa ? { x: 0, y: .026, z: -.217, rotation: 0 }
+      : centerLayout(prossima.centro).find(({ card }) => card === carta);
+    if (raccolta) {
+      raccolta.cards.find(({ from }) => from.card === carta).from = { ...to, card: carta };
+      raccolta.accelerabile = true;
+    }
+    // Durante la presentazione le carte bersaglio restano nelle posizioni originali.
+    const posa = presa ? { ...prossima, centro: prima.centro } : prossima;
+    return { prima, from, to, remaining: remainingLayout(prima, posa), raccolta, scoperta: false };
+  }
+
+  function posizioneMossaAvversario(elapsed) {
+    const { from, to, scoperta } = mossaAvversario;
+    const { carta, presa } = apertura.ultimaGiocata;
+    const t = Math.min(1, elapsed / revealTime);
+    const { x, y, z, rotation } = interpolate(from, to, ease(t));
+    const roll = Math.PI / 2 * (1 - Math.abs(2 * t - 1));
+    return { face: scoperta ? carta : 'back', x, z, rotation, roll,
+      y: y + Math.sin(Math.PI * t) * .065, mark: !presa && t === 1 ? 'calata' : null };
+  }
+
+  function collectionLayout(elapsed) {
+    const bersagli = raccoltaInCorso.accelerabile ? apertura.ultimaGiocata.presa : null;
+    return raccoltaInCorso.cards.map(({ from, to, marker, delay }) => {
+      const t = Math.max(0, Math.min(1, (elapsed - delay) / flightTime));
+      const { x, y, z, rotation } = interpolate(from, to, ease(t));
+      const mark = t === 1 ? null : bersagli?.includes(from.card) ? 'target' : ultimaCalata(from.card) ? 'calata' : null;
+      return { face: t >= .84 && !marker ? 'back' : from.card, x, z, rotation, mark, y: y + Math.sin(Math.PI * t) * .056 };
+    });
+  }
+
+  function schedule() {
+    if (!renderer || frame !== null) return;
+    frame = requestAnimationFrame(time => {
+      frame = null;
+      if (renderer) paint(time);
+    });
+  }
+
+  function showLayout() {
+    description.textContent = `${cardCount} carte scoperte al centro. Tre carte coperte davanti all’avversario e tre nella tua mano. Le tue prese sono a sinistra, quelle dell’avversario a destra.`;
+    schedule();
+  }
+
+  function showOpening() {
+    segnapunti.hidden = false;
+    if (mossaAvversario) {
+      const dorsi = descriviManoCoperta(apertura.mani.opponent.length);
+      const giocata = mossaAvversario.scoperta ? `L’avversario scopre ${apertura.ultimaGiocata.carta.label}.`
+        : 'L’avversario sta giocando.';
+      description.textContent = `${giocata} ${dorsi} davanti all’avversario.`;
+      showPlay();
+      schedule();
+      return;
+    }
+    dealStatus.hidden = apertura === undefined || Boolean(apertura?.conteggio);
+    deckLabel.hidden = apertura?.tallone.length === 0;
+    const dealer = mazziere === 'player' ? 'Distribuisci tu.' : 'Distribuisce l’avversario.';
+    if (apertura === null) {
+      dealStatus.textContent = 'Carte ritirate. Il mazziere rimescola.';
+      description.textContent = 'Il centro e le due mani sono vuoti.';
+    } else if (apertura === undefined) {
+      description.textContent = 'Preparazione del tavolo.';
+    } else {
+      const { centro, mani, re, tallone, raccolte, scope } = apertura;
+      dealStatus.textContent = re >= 3
+        ? `${re} re al centro. Si ritirano le carte.`
+        : `${dealer} ${tallone.length} carte nel mazzo.`;
+      const dorsi = descriviManoCoperta(mani.opponent.length);
+      const prese = raccolte.player.length || raccolte.opponent.length
+        ? `Carte raccolte: tu ${raccolte.player.length}, avversario ${raccolte.opponent.length}.`
+        : 'Le prese sono vuote.';
+      const tus = scope.player.length;
+      const avv = scope.opponent.length;
+      const totaleScope = tus || avv ? ` Scope: tu ${tus}, avversario ${avv}.` : '';
+      const visibleScope = raccoltaInCorso && !raccoltaInCorso.landed ? raccoltaInCorso.prima.scope : scope;
+      for (const [posto, label] of Object.entries(pileLabels)) {
+        const count = visibleScope[posto].length;
+        const title = posto === 'player' ? 'Prese tue' : 'Prese avversario';
+        label.textContent = title + (count ? ` · ${count} ${count === 1 ? 'scopa' : 'scope'}` : '');
+      }
+      description.textContent = `Al centro: ${centro.map(card => card.label).join(', ') || 'nessuna carta'}. ` +
+        `Nella tua mano: ${mani.player.map(card => card.label).join(', ') || 'nessuna carta'}. ${dorsi} davanti all’avversario. ${prese}${totaleScope}`;
+    }
+    showPlay();
+    mostraConteggio();
+    schedule();
+  }
+
+  function descriviManoCoperta(count) {
+    return ['Nessuna carta', 'Una carta coperta', 'Due carte coperte', 'Tre carte coperte'][count];
+  }
+
+  function mostraConteggio() {
+    const esito = apertura?.conteggio;
+    conteggio.hidden = !esito;
+    esitoPartita.hidden = !esito;
+    mazzoSuccessivo.hidden = !esito || vincitore !== null;
+    if (!mazzoSuccessivo.hidden) deckLabel.hidden = false;
+    if (!esito) return;
+
+    esitoPartita.textContent = vincitore === 'player' ? 'Vinci la partita.'
+      : vincitore === 'opponent' ? 'L’avversario vince la partita.'
+        : totali.player === totali.opponent && totali.player >= traguardoScopa
+          ? 'Parità al traguardo. Clicca il mazzo per giocare lo spareggio.'
+          : 'Clicca il mazzo per la prossima smazzata.';
+    const { player, opponent, punti, totale } = esito;
+    const assegnazione = { player: '1 punto a te', opponent: '1 punto all’avversario' };
+    const valori = {
+      carte: [player.carte, opponent.carte, assegnazione[punti.carte] ?? 'Parità, 0 punti'],
+      denari: [player.denari, opponent.denari, assegnazione[punti.denari] ?? 'Parità, 0 punti'],
+      settebello: [player.settebello ? 'Sì' : 'No', opponent.settebello ? 'Sì' : 'No', assegnazione[punti.settebello]],
+      scope: [player.scope, opponent.scope],
+      totale: [totale.player, totale.opponent],
+    };
+    for (const [voce, celle] of Object.entries(valori)) {
+      const elementi = conteggio.querySelectorAll(`[data-voce="${voce}"] td`);
+      celle.forEach((valore, indice) => { elementi[indice].textContent = valore; });
+    }
+
+    const [tu, avversario, esitoPrimiera] = conteggio.querySelectorAll('[data-voce="primiera"] td');
+    mostraCartePrimiera(tu, player.primiera);
+    mostraCartePrimiera(avversario, opponent.primiera);
+    esitoPrimiera.textContent = assegnazione[punti.primiera] ??
+      (player.primiera.totale === null ? 'Due incomplete, 0 punti' : 'Parità, 0 punti');
+  }
+
+  function mostraCartePrimiera(cella, primiera) {
+    cella.querySelector('span').textContent = primiera.totale ?? 'Incompleta';
+    const miniature = primiera.carte.map((carta, indice) => {
+      if (!carta) {
+        const vuoto = document.createElement('div');
+        vuoto.className = 'seme-mancante';
+        vuoto.setAttribute('role', 'img');
+        vuoto.setAttribute('aria-label', 'Nessuna carta di ' + semiPrimiera[indice]);
+        vuoto.textContent = '–';
+        return vuoto;
+      }
+      const miniatura = document.createElement('canvas');
+      miniatura.width = ScopaCards.width;
+      miniatura.height = ScopaCards.height;
+      miniatura.dataset.card = carta.id;
+      miniatura.setAttribute('role', 'img');
+      miniatura.setAttribute('aria-label', carta.label);
+      ScopaCards.drawFace(miniatura.getContext('2d'), carta);
+      const indiceVisibile = document.createElement('span');
+      indiceVisibile.className = 'indice-primiera';
+      indiceVisibile.setAttribute('aria-hidden', 'true');
+      indiceVisibile.textContent = carta.index;
+      const cartaConIndice = document.createElement('div');
+      cartaConIndice.append(miniatura, indiceVisibile);
+      return cartaConIndice;
+    });
+    cella.querySelector('.carte-primiera').replaceChildren(...miniature);
+  }
+
+  function registraSmazzata({ raccolte, scope }, numero, { totale }) {
+    const scheda = document.createElement('details');
+    const titolo = document.createElement('summary');
+    titolo.textContent = `Smazzata ${numero} · Tu ${totale.player}, avversario ${totale.opponent}`;
+    const gruppi = document.createElement('div');
+    gruppi.className = 'raccolte';
+    for (const [posto, nome] of [['player', 'Tu'], ['opponent', 'Avversario']]) {
+      const gruppo = document.createElement('section');
+      gruppo.dataset.posto = posto;
+      const intestazione = document.createElement('h3');
+      intestazione.textContent = nome;
+      const semi = document.createElement('dl');
+      for (const seme of semiPrimiera) {
+        const nomeSeme = document.createElement('dt');
+        nomeSeme.textContent = seme[0].toUpperCase() + seme.slice(1);
+        const lista = document.createElement('dd');
+        const carte = raccolte[posto].filter(carta => carta.suit === seme).sort((a, b) => a.value - b.value);
+        if (!carte.length) lista.textContent = 'Nessuna carta';
+        for (const [indice, carta] of carte.entries()) {
+          if (indice) lista.append(', ');
+          const voce = document.createElement('span');
+          voce.dataset.card = carta.id;
+          voce.textContent = carta.label;
+          if (scope[posto].includes(carta)) {
+            voce.dataset.scopa = '';
+            voce.append(' (scopa)');
+          }
+          lista.append(voce);
+        }
+        semi.append(nomeSeme, lista);
+      }
+      gruppo.append(intestazione, semi);
+      gruppi.append(gruppo);
+    }
+    scheda.append(titolo, gruppi);
+    elencoSmazzate.prepend(scheda);
+  }
+
+  function aggiungiTotale({ totale }) {
+    totali.player += totale.player;
+    totali.opponent += totale.opponent;
+    aggiornaSegnapunti();
+  }
+
+  function aggiornaSegnapunti() {
+    vincitore = vincitoreScopa(totali);
+    totaleTu.textContent = totali.player;
+    totaleAvversario.textContent = totali.opponent;
+    registro.hidden = storia.length === 0;
+    rivincita.hidden = vincitore === null;
+  }
+
+  function avvisaSalvataggio(messaggio) {
+    statoSalvataggio.textContent = messaggio;
+    statoSalvataggio.hidden = !messaggio;
+  }
+
+  function salvaPartita() {
+    const erroreScrittura = 'Salvataggio non disponibile in questo browser.';
+    revisioneVista++;
+    migrazionePendente = false;
+    const esito = salvataggio.salva(mazziere, apertura, storia, generatore);
+    if (esito === 'conflitto') ripristina(true);
+    else if (esito === 'errore') {
+      avvisaSalvataggio(erroreScrittura);
+    } else if (esito === 'salvato' && statoSalvataggio.textContent === erroreScrittura) {
+      avvisaSalvataggio('');
+    }
+  }
+
+  function esegui(azione) {
+    if (azioneInAttesa || !running || !renderer) return;
+    const richiesta = azioneInAttesa = {};
+    salvataggio.conBlocco(() => {
+      if (azioneInAttesa !== richiesta) return;
+      try {
+        if (!aggiornaDaArchivio()) azione();
+      } finally {
+        azioneInAttesa = null;
+        schedule();
+      }
+    });
+  }
+
+  function consolidaPosizione(animata = false) {
+    if (apertura?.turno === null && !apertura.conteggio) avanzaSmazzata(animata);
+    salvaPartita();
+    showOpening();
+  }
+
+  function showPlay() {
+    playStatus.hidden = !apertura || apertura.re >= 3;
+    if (playStatus.hidden) return;
+    if (mossaAvversario && !mossaAvversario.scoperta) {
+      playStatus.textContent = 'L’avversario gioca una carta.';
+      return;
+    }
+    if (scelta) {
+      const { carta, bersagli, pronta } = scelta;
+      const selezione = [...bersagli].map(card => card.label).join(', ');
+      const indicazione = pronta ? 'Clicca la carta sollevata per prendere.' : 'Clicca le carte con il bordo dorato.';
+      playStatus.textContent = `${carta.label}. ${selezione ? 'Scelte: ' + selezione + '. ' : ''}${indicazione} ` +
+        'Clicca le carte azzurre per toglierle. Clic destro o Esc annulla.';
+      return;
+    }
+    const { turno, ultimaGiocata } = apertura;
+    let mossa = '';
+    if (ultimaGiocata) {
+      const { posto, carta, presa, scopa } = ultimaGiocata;
+      const utente = posto === 'player';
+      if (presa) {
+        const bersagli = presa.map(card => card.label).join(', ');
+        const azione = utente ? 'prendi' : 'l’avversario prende';
+        mossa = `Con ${carta.label} ${azione} ${bersagli}. `;
+        if (scopa) mossa += 'Scopa! ';
+      } else {
+        mossa = `${utente ? 'Lasci' : 'L’avversario lascia'} ${carta.label} in tavola. `;
+        mossa += 'Calata senza presa. ';
+      }
+    }
+    const { residueAssegnate, ultimoPostoConPresa } = apertura;
+    const residui = residueAssegnate
+      ? (ultimoPostoConPresa === 'player' ? 'Raccogli le carte rimaste. ' : 'L’avversario raccoglie le carte rimaste. ')
+      : '';
+    const indicazione = mossaAvversario ? '' : raccoltaInCorso ? (residui || 'Raccolta in corso.') : turno === 'player'
+      ? 'Tocca a te. Clicca una carta o trascinala sul panno.'
+      : turno === 'opponent' ? 'Tocca all’avversario.' : `${residui}Smazzata conclusa.`;
+    playStatus.textContent = (mossa + indicazione).trim();
+  }
+
+  function ritiraCarte() {
+    apertura = null;
+    salvaPartita();
+    showOpening();
+  }
+
+  function nuovaApertura() {
+    apertura = {
+      ...distribuisciApertura(mazziere, prossimoTiro),
+      raccolte: { player: [], opponent: [] },
+      scope: { player: [], opponent: [] },
+      turno: mazziere === 'player' ? 'opponent' : 'player',
+    };
+    salvaPartita();
+    suonaDistribuzione();
+    showOpening();
+  }
+
+  function suonaDistribuzione() {
+    for (let i = 0; i < 3; i++) audio.contatto(2, i * .045);
+  }
+
+  function avanzaSmazzata(animata = !reducedMotion.matches) {
+    if (apertura.turno !== null || apertura.conteggio) return;
+    if (apertura.tallone.length) {
+      apertura = {
+        ...apertura,
+        ...distribuisciTre(apertura.tallone, mazziere),
+        turno: mazziere === 'player' ? 'opponent' : 'player',
+      };
+      if (animata) suonaDistribuzione();
+      return;
+    }
+    if (apertura.centro.length) {
+      const prossima = assegnaResidue(apertura);
+      if (animata) {
+        raccoltaInCorso = prepareCollection(apertura, prossima, apertura.ultimoPostoConPresa,
+          centerLayout(apertura.centro));
+      }
+      apertura = prossima;
+      if (raccoltaInCorso) return;
+    }
+    apertura.conteggio = contaSmazzata(apertura.raccolte, apertura.scope);
+    const mano = { raccolte: apertura.raccolte, scope: apertura.scope };
+    storia.push(mano);
+    registraSmazzata(mano, storia.length, apertura.conteggio);
+    aggiungiTotale(apertura.conteggio);
+  }
+
+  function iniziaPartita() {
+    generatore = creaStatoMazzo();
+    mazziere = prossimoTiro() < .5 ? 'player' : 'opponent';
+    nuovaApertura();
+  }
+
+  function prossimoTiro() {
+    return tiraMazzo(generatore);
+  }
+
+  for (const comando of comandiPartita) {
+    function preparaComando() {
+      revisioniComandi.set(comando, aggiornaDaArchivio() ? null : revisioneVista);
+    }
+    comando.addEventListener('pointerdown', preparaComando);
+    comando.addEventListener('keydown', event => {
+      if (event.key === 'Enter' || event.key === ' ') preparaComando();
+    });
+  }
+
+  function comandoCorrente(event) {
+    const comando = event.currentTarget;
+    const revisione = revisioniComandi.get(comando);
+    revisioniComandi.delete(comando);
+    if (aggiornaDaArchivio()) return false;
+    return revisione === undefined ? event.detail === 0 : revisione === revisioneVista;
+  }
+
+  rivincita.addEventListener('click', event => {
+    event.preventDefault();
+    if (!comandoCorrente(event) || !renderer || vincitore === null) return;
+    esegui(() => {
+      azzeraRegistro();
+      iniziaPartita();
+      ricreaRenderer();
+    });
+  });
+
+  mazzoSuccessivo.addEventListener('click', event => {
+    if (!comandoCorrente(event) || !renderer || !apertura?.conteggio || vincitore !== null) return;
+    esegui(() => {
+      mazziere = mazziere === 'player' ? 'opponent' : 'player';
+      nuovaApertura();
+    });
+  });
+
+  function gioca(posto, carta, bersagli, origine) {
+    const prossima = risolviGiocata(apertura, posto, carta.id, Array.from(bersagli, bersaglio => bersaglio.id));
+    if (!prossima) return;
+    const { presa, scopa } = prossima.ultimaGiocata;
+    let raccolta = null;
+    if (presa && !reducedMotion.matches) {
+      const sources = centerLayout(apertura.centro).filter(({ card }) => presa.includes(card));
+      const played = { ...origine, card: carta };
+      // In una scopa la carta giocata arriva per ultima e resta di traverso sopra le altre.
+      if (scopa) sources.push(played);
+      else sources.unshift(played);
+      raccolta = prepareCollection(apertura, prossima, posto, sources, scopa ? carta : null);
+    }
+    if (posto === 'opponent' && !reducedMotion.matches) {
+      mossaAvversario = preparaMossaAvversario(apertura, prossima, origine, raccolta);
+    } else {
+      raccoltaInCorso = raccolta;
+    }
+    delete canvas.dataset.gesture;
+    scelta = null;
+    apertura = prossima;
+    if (!mossaAvversario && !raccoltaInCorso) avanzaSmazzata();
+    salvaPartita();
+    if (!mossaAvversario && !raccolta) audio.contatto(1 + (presa?.length ?? 0));
+    showOpening();
+  }
+
+  function proponiGiocata(carta, origine) {
+    const opzioni = presePossibili(carta, apertura.centro);
+    if (opzioni.length <= 1) {
+      esegui(() => gioca('player', carta, opzioni[0] ?? [], origine));
+      return;
+    }
+    scelta = { carta, opzioni, bersagli: new Set() };
+    aggiornaScelta();
+  }
+
+  function aggiornaScelta() {
+    const { opzioni, bersagli } = scelta;
+    const selezionati = [...bersagli];
+    const compatibili = opzioni.filter(gruppo => selezionati.every(card => gruppo.includes(card)));
+    scelta.pronta = compatibili.some(gruppo => gruppo.length === bersagli.size);
+    scelta.disponibili = new Set(compatibili.flat().filter(card => !bersagli.has(card)));
+    showPlay();
+    schedule();
+  }
+
+  function scegliCarta(carta) {
+    if (carta === scelta.carta) {
+      const bersagli = [...scelta.bersagli];
+      const origine = handLayout(apertura.mani.player).find(({ card }) => card === carta);
+      esegui(() => gioca('player', carta, bersagli, origine));
+    } else {
+      if (!scelta.bersagli.delete(carta)) scelta.bersagli.add(carta);
+      aggiornaScelta();
+    }
+  }
+
+  function giocaAvversario() {
+    const { mani, centro, raccolte, scope, tallone, ultimoPostoConPresa } = apertura;
+    const { indice, carta, bersagli } = scegliMossaAvversario({
+      mano: mani.opponent, centro, raccolte, scope, ultimoPostoConPresa, mazziere,
+      carteNelTallone: tallone.length, carteInManoAlGiocatore: mani.player.length,
+    });
+    gioca('opponent', carta, bersagli, oppositeLayout(mani.opponent.length)[indice]);
+  }
+
+  function puntoSulTavolo(event, y) {
+    const rect = canvas.getBoundingClientRect();
+    return scopaCamera.unproject((event.clientX - rect.left) * 100 / rect.width,
+      (event.clientY - rect.top) * 100 / rect.height, y);
+  }
+
+  function cartaSottoIlPuntatore(event) {
+    if (!renderer || preview || mossaAvversario || raccoltaInCorso ||
+      apertura?.re >= 3 || apertura?.turno !== 'player') return;
+    const mano = handLayout(apertura.mani.player).reverse();
+    const carte = scelta ? [
+      ...mano.filter(({ card }) => scelta.pronta && scelta.carta === card),
+      ...centerLayout(apertura.centro).filter(({ card }) => scelta.disponibili.has(card) || scelta.bersagli.has(card)),
+    ] : mano;
+    const margine = scelta ? markPadding : 0;
+    return carte.find(carta => {
+      const [x, z] = puntoSulTavolo(event, carta.y);
+      const dx = x - carta.x;
+      const dz = z - carta.z;
+      const cos = Math.cos(carta.rotation);
+      const sin = Math.sin(carta.rotation);
+      return Math.abs(dx * cos + dz * sin) <= cardWidth / 2 + margine &&
+        Math.abs(-dx * sin + dz * cos) <= cardLength / 2 + margine;
+    });
+  }
+
+  function annullaGesto() {
+    if (!gesto) return;
+    const { pointerId } = gesto;
+    gesto = null;
+    delete canvas.dataset.gesture;
+    if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+    schedule();
+  }
+
+  function rilasciaPressione(pointerId = pressione?.pointerId) {
+    if (!pressione || pressione.pointerId !== pointerId) return;
+    pressione = null;
+    if (canvas.hasPointerCapture(pointerId)) canvas.releasePointerCapture(pointerId);
+  }
+
+  canvas.addEventListener('pointerdown', event => {
+    if (event.button !== 0 || gesto || azioneInAttesa || aggiornaDaArchivio()) return;
+    if (mossaAvversario || raccoltaInCorso?.accelerabile) {
+      if (!pressione) {
+        pressione = { pointerId: event.pointerId, start: performance.now() };
+        canvas.setPointerCapture(event.pointerId);
+      }
+      return;
+    }
+    const carta = cartaSottoIlPuntatore(event);
+    if (!carta) return;
+    const [x, z] = puntoSulTavolo(event, .025);
+    gesto = {
+      ...carta, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
+      offsetX: carta.x - x, offsetZ: carta.z - z, moved: false,
+    };
+    canvas.setPointerCapture(event.pointerId);
+    canvas.dataset.gesture = scelta ? 'target' : 'drag';
+    schedule();
+  });
+  function spostaGesto(event) {
+    if (!gesto.moved && Math.hypot(event.clientX - gesto.startX, event.clientY - gesto.startY) <= 5) return;
+    gesto.moved = true;
+    if (scelta) return;
+    const [x, z] = puntoSulTavolo(event, .025);
+    gesto.x = x + gesto.offsetX;
+    gesto.z = z + gesto.offsetZ;
+  }
+
+  canvas.addEventListener('pointermove', event => {
+    if (!gesto) {
+      if (cartaSottoIlPuntatore(event)) canvas.dataset.gesture = scelta ? 'target' : 'ready';
+      else delete canvas.dataset.gesture;
+      return;
+    }
+    if (gesto.pointerId !== event.pointerId) return;
+    spostaGesto(event);
+    if (!scelta) schedule();
+  });
+  canvas.addEventListener('pointerup', event => {
+    rilasciaPressione(event.pointerId);
+    if (gesto?.pointerId !== event.pointerId || aggiornaDaArchivio()) return;
+    spostaGesto(event);
+    const { card, moved } = gesto;
+    if (scelta) {
+      const clic = !moved && cartaSottoIlPuntatore(event)?.card === card;
+      annullaGesto();
+      if (clic) scegliCarta(card);
+      return;
+    }
+    const [x, z] = puntoSulTavolo(event);
+    // I quattro angoli disegnati sul panno delimitano questo rettangolo.
+    const valido = moved ? Math.abs(x) <= .432 && Math.abs(z) <= .214
+      : cartaSottoIlPuntatore(event)?.card === card;
+    const origine = { x: gesto.x, z: gesto.z, rotation: gesto.rotation, y: moved ? .025 : .015 };
+    annullaGesto();
+    if (valido) proponiGiocata(card, origine);
+  });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    canvas.addEventListener(type, event => {
+      rilasciaPressione(event.pointerId);
+      if (gesto?.pointerId === event.pointerId) annullaGesto();
+    });
+  }
+  function annullaScelta() {
+    annullaGesto();
+    if (!scelta) return;
+    scelta = null;
+    delete canvas.dataset.gesture;
+    showPlay();
+    schedule();
+  }
+
+  canvas.addEventListener('contextmenu', event => {
+    if (!scelta) return;
+    event.preventDefault();
+    annullaScelta();
+  });
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape') annullaScelta();
+  });
+
+  function unavailable(message) {
+    table.classList.remove('ready');
+    status.textContent = message;
+    status.hidden = false;
+    dealStatus.hidden = true;
+    playStatus.hidden = true;
+    conteggio.hidden = true;
+    segnapunti.hidden = true;
+    esitoPartita.hidden = true;
+    mazzoSuccessivo.hidden = true;
+    campanello.hidden = true;
+    select.disabled = true;
+  }
+
+  function azzeraRegistro() {
+    storia.length = 0;
+    totali.player = totali.opponent = 0;
+    elencoSmazzate.replaceChildren();
+    aggiornaSegnapunti();
+  }
+
+  function scartaTransitori() {
+    revisioneVista++;
+    azioneInAttesa = null;
+    annullaGesto();
+    rilasciaPressione();
+    scelta = mossaAvversario = raccoltaInCorso = null;
+    delete canvas.dataset.gesture;
+    clearTimeout(timer);
+    timer = null;
+  }
+
+  function ripristina(esterno = false) {
+    const { dati, avviso } = salvataggio.carica();
+    archivioLetto = true;
+    scartaTransitori();
+    azzeraRegistro();
+    mazziere = dati?.mazziere;
+    apertura = dati?.apertura;
+    generatore = dati?.generatore;
+    migrazionePendente = dati?.versione === 1;
+    avvisaSalvataggio(avviso || (esterno && dati ? 'Partita aggiornata da un’altra scheda o pagina.' : ''));
+    for (const mano of dati?.storia ?? []) {
+      const conteggioMano = contaSmazzata(mano.raccolte, mano.scope);
+      storia.push(mano);
+      registraSmazzata(mano, storia.length, conteggioMano);
+      aggiungiTotale(conteggioMano);
+    }
+    showOpening();
+  }
+
+  function aggiornaDaArchivio() {
+    if (preview || !renderer || !salvataggio.cambiato()) return false;
+    ripristina(true);
+    return true;
+  }
+
+  function ricreaRenderer() {
+    renderer?.dispose();
+    renderer = null;
+    try {
+      renderer = createScopaRenderer(gl, art);
+    } catch (error) {
+      console.error(error);
+      unavailable('Il tavolo richiede WebGL.');
+    }
+  }
+
+  function start() {
+    if (!gl || renderer) return;
+    ricreaRenderer();
+    if (!renderer) return;
+    observer.observe(canvas);
+    table.classList.add('ready');
+    status.hidden = true;
+    if (preview) {
+      select.parentElement.hidden = false;
+      select.disabled = false;
+      showLayout();
+    } else {
+      campanello.hidden = false;
+      if (!archivioLetto) ripristina();
+      else if (!aggiornaDaArchivio()) showOpening();
+      if (!mazziere) esegui(iniziaPartita);
+      else if (migrazionePendente || apertura?.turno === null && !apertura.conteggio) esegui(consolidaPosizione);
+    }
+  }
+
+  function stop() {
+    observer.disconnect();
+    scartaTransitori();
+    cancelAnimationFrame(frame);
+    frame = null;
+    renderer?.dispose();
+    renderer = null;
+  }
+
+  if (preview) {
+    select.addEventListener('change', () => {
+      cardCount = Number(select.value);
+      showLayout();
+    });
+  }
+  canvas.addEventListener('webglcontextlost', event => {
+    event.preventDefault();
+    stop();
+    unavailable('Il tavolo è in attesa del ripristino di WebGL.');
+  });
+  canvas.addEventListener('webglcontextrestored', () => {
+    if (running) start();
+  });
+  window.addEventListener('pagehide', () => {
+    running = false;
+    stop();
+    audio.chiudi();
+  });
+  window.addEventListener('pageshow', () => {
+    running = true;
+    if (gl && !gl.isContextLost()) start();
+  });
+  window.addEventListener('storage', event => {
+    if (!preview && salvataggio.riguarda(event)) aggiornaDaArchivio();
+  });
+
+  if (!gl) unavailable('Il tavolo richiede WebGL.');
+  running = true;
+  start();
+})();

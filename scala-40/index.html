@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142622">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./rules.css">
+  <title>Scala 40 | Regole della partita</title>
+</head>
+<body>
+  <main>
+    <header>
+      <a class="back" href="../index.html">← Raccolta</a>
+      <h1>Scala 40</h1>
+      <p class="intro">Le regole della partita al circolo, secondo il regolamento base FISCA.</p>
+      <p><a href="./tavolo.html">Vai al tavolo</a></p>
+    </header>
+
+    <dl class="profile" aria-label="Profilo della partita">
+      <div><dt>Posti</dt><dd>Tu e tre avversari automatici</dd></div>
+      <div><dt>Apertura</dt><dd>Da 40 punti</dd></div>
+      <div><dt>Eliminazione</dt><dd>Da 101 punti</dd></div>
+    </dl>
+
+    <section aria-labelledby="turno">
+      <h2 id="turno">Distribuzione e turno</h2>
+      <details>
+        <summary>Distribuzione e giochi validi</summary>
+        <p>Si usano due mazzi francesi con quattro jolly in totale. Si distribuiscono 13 carte per posto, una per volta in senso orario. Una carta si scopre nel pozzo degli scarti. Le altre formano il tallone.</p>
+        <p>Un gruppo riunisce tre o quattro carte dello stesso rango con semi diversi. Una scala riunisce almeno tre carte consecutive dello stesso seme. L’asso sta prima del due o dopo il re. Ogni gioco ammette al massimo un jolly.</p>
+        <p>La scala non gira dal re all’asso e poi al due. L’<a href="https://www.fisca.it/regolamento_scala.html#:~:text=Le%20%27sequenze%27%20possono%20essere%20formate">art. 3.2 del regolamento FISCA</a> ammette al massimo 13 carte naturali in una scala. Per arrivare a 14, usa un asso naturale a un’estremità e il jolly come asso all’altra.</p>
+        <p>Sul panno, deposita il jolly nel posto che deve occupare nella scala. In un gruppo depositalo sul simbolo del seme che deve rappresentare.</p>
+      </details>
+      <details open>
+        <summary>Pesca e raccolta</summary>
+        <p>Prima di aprire, a inizio turno peschi dal tallone. Se hai già aperto in un turno precedente, puoi invece raccogliere l’ultimo scarto. Devi usarlo subito in un gioco nuovo o attaccarlo a un gioco già sul tavolo. La raccolta si conferma insieme al suo impiego.</p>
+        <p>La carta raccolta resta in gioco. Una copia identica già in mano può essere scartata con dichiarazione, se lo scarto è consentito.</p>
+        <p>Se il tallone si esaurisce, il turno prosegue fino allo scarto. Se la smazzata continua, l’ultimo scarto resta scoperto e le carte sotto di esso vengono rimescolate per formare il nuovo tallone. Il turno passa al prossimo posto attivo in senso orario.</p>
+      </details>
+      <details>
+        <summary>Apertura e attacchi</summary>
+        <p>Dopo la pesca, apri calando insieme uno o più giochi nuovi per almeno 40 punti. Il jolly vale la carta rappresentata. Le figure valgono 10, l’asso vale 1 prima del due e 11 dopo il re o in un gruppo. Le altre carte valgono il numero indicato.</p>
+        <p>Dopo aver confermato l’apertura, anche nello stesso turno, puoi attaccare ai giochi tuoi o altrui. Gli attacchi restano fuori dal conteggio dei 40 punti.</p>
+        <p>Per sostituire un jolly, porta sul bersaglio «Sostituisci» la carta del leggio con lo stesso rango e seme dichiarati. Riusalo prima di scartare, calandolo in un gioco nuovo o attaccandolo a un altro gioco. Esc annulla lo scambio finché il riuso è in sospeso.</p>
+      </details>
+      <details>
+        <summary>Scarto e chiusura</summary>
+        <p>Lo scarto termina il turno. Prima di aprire puoi scartare anche una carta compatibile con un gioco sul panno. Dopo l’apertura, con almeno tre posti attivi, se puoi attaccare una carta puoi scartarla soltanto per chiudere. Quando restano due posti, puoi scartarla anche durante un turno ordinario.</p>
+        <p>Nel primo giro, se hai già aperto e ti restano due carte, puoi scartarne una anche se è compatibile con un gioco. Una carta resta in mano per il prossimo turno.</p>
+        <p>Per chiudere devi scartare l’ultima carta rimasta in mano. Puoi farlo dal secondo giro, dopo che tutti i posti attivi hanno concluso almeno un turno.</p>
+      </details>
+    </section>
+
+    <section aria-labelledby="punti">
+      <h2 id="punti">Punteggio e fine partita</h2>
+      <p>Chi chiude segna zero. Gli altri sommano le carte rimaste in mano. Si usa il totale effettivo anche se chi chiude ha aperto nello stesso turno o qualcuno ha ancora tutte le carte.</p>
+      <dl class="penalties">
+        <div><dt>Asso</dt><dd>11 punti</dd></div>
+        <div><dt>Jolly</dt><dd>25 punti</dd></div>
+        <div><dt>Figura</dt><dd>10 punti</dd></div>
+        <div><dt>Da 2 a 10</dt><dd>Valore della carta</dd></div>
+      </dl>
+      <p>Da 101 punti cumulativi il posto è eliminato. Vince l’ultimo giocatore rimasto. Chi esce nella stessa smazzata condivide il piazzamento.</p>
+      <p>Il segnapunti mostra le carte residue, la penalità e il totale. Tra una smazzata e l’altra il mazziere passa al prossimo posto ancora in gioco. Se esci puoi seguire il finale oppure partire subito con una rivincita.</p>
+    </section>
+    <footer>
+      <p>Il tavolo adotta gli articoli da 1 a 8 del <a href="https://www.fisca.it/regolamento_scala.html">regolamento FISCA</a>. Le varianti dell’articolo 9 sono disattivate.</p>
+    </footer>
+  </main>
+</body>
+</html>

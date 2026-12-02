@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#171b17">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./tavolo.css">
+  <script defer src="./arte-carte.js"></script>
+  <script defer src="./arte-tavolo.js"></script>
+  <script defer src="./renderer-tavolo.js"></script>
+  <script defer src="./distribuzione.js"></script>
+  <script defer src="./prese.js"></script>
+  <script defer src="./conteggio.js"></script>
+  <script defer src="./esito.js"></script>
+  <script defer src="./avversario.js"></script>
+  <script defer src="./salvataggio.js"></script>
+  <script defer src="./audio-tavolo.js"></script>
+  <script defer src="./tavolo.js"></script>
+  <title>Scopa | Il tavolo</title>
+</head>
+<body>
+  <header class="masthead">
+    <a href="../index.html">← Raccolta</a>
+    <h1>Scopa</h1>
+    <a href="./index.html">Libretto delle regole</a>
+  </header>
+  <main>
+    <figure class="table" aria-label="Tavolo di Scopa visto dal posto del giocatore" aria-describedby="layout-description">
+      <canvas id="table" aria-hidden="true"></canvas>
+      <span class="seat" data-position="opponent">Avversario</span>
+      <span class="seat" data-position="player">Tu</span>
+      <span class="pile" data-position="left">Prese tue</span>
+      <span class="pile" data-position="right">Prese avversario</span>
+      <span class="pile" data-position="deck" hidden>Mazzo</span>
+      <div class="segnapunti" role="status" hidden>
+        <span>Partita a 11</span>
+        <span>Tu <b data-totale="player">0</b></span>
+        <span>Avversario <b data-totale="opponent">0</b></span>
+        <p id="esito-partita" hidden></p>
+      </div>
+      <p class="status" role="status" hidden></p>
+      <div class="pannello-conteggio" hidden>
+        <table class="conteggio-smazzata">
+          <caption>Conteggio della smazzata</caption>
+          <thead>
+            <tr>
+              <th scope="col">Voce</th>
+              <th scope="col">Tu</th>
+              <th scope="col">Avversario</th>
+              <th scope="col">Assegnazione</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr data-voce="carte"><th scope="row">Carte</th><td></td><td></td><td></td></tr>
+            <tr data-voce="denari"><th scope="row">Denari</th><td></td><td></td><td></td></tr>
+            <tr data-voce="settebello"><th scope="row">Settebello</th><td></td><td></td><td></td></tr>
+            <tr data-voce="primiera">
+              <th scope="row">Primiera</th>
+              <td><span></span><div class="carte-primiera"></div></td>
+              <td><span></span><div class="carte-primiera"></div></td>
+              <td></td>
+            </tr>
+            <tr data-voce="scope"><th scope="row">Scope</th><td></td><td></td><td>1 punto per scopa</td></tr>
+          </tbody>
+          <tfoot>
+            <tr data-voce="totale"><th scope="row">Totale punti</th><td></td><td></td><td></td></tr>
+          </tfoot>
+        </table>
+      </div>
+      <button class="mazzo-successivo" type="button" aria-label="Distribuisci la prossima smazzata"
+        aria-describedby="esito-partita" hidden></button>
+      <button class="campanello" type="button" aria-label="Audio" aria-pressed="false"
+        title="Silenzia audio" hidden><span aria-hidden="true"></span></button>
+    </figure>
+    <div class="table-status">
+      <p class="deal-status" role="status" hidden></p>
+      <p class="play-status" role="status" hidden></p>
+    </div>
+    <p class="stato-salvataggio" role="status" hidden></p>
+    <section class="registro" hidden aria-labelledby="titolo-registro">
+      <h2 id="titolo-registro">Carte raccolte per smazzata</h2>
+      <div class="smazzate"></div>
+      <a class="rivincita" href="./tavolo.html" hidden>Gioca la rivincita</a>
+    </section>
+    <div class="table-options" hidden>
+      <label for="layout">Disposizione di prova</label>
+      <select id="layout" autocomplete="off">
+        <option value="12">12 carte scoperte</option>
+        <option value="24">24 carte scoperte</option>
+      </select>
+    </div>
+    <p class="sr-only" id="layout-description" aria-live="polite"></p>
+    <noscript><p>Attiva JavaScript per vedere il tavolo.</p></noscript>
+  </main>
+</body>
+</html>

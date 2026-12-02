@@ -14,12 +14,13 @@
     header { border-bottom: 1px solid #41464b; padding-bottom: 18px; font-size: 1.15rem; letter-spacing: .02em; }
     h1 { font-size: clamp(2.65rem, 6vw, 5rem); letter-spacing: -.055em; line-height: 1.05; margin: .7em 0 .5em; }
     nav { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 22px; }
-    nav > a, .civilization { --accent: #91e5ff; display: flex; flex-direction: column; color: inherit; text-decoration: none; border: 1px solid #41464b; background: #1b2024; border-radius: 12px; overflow: hidden; }
+    nav > a, .civilization, .rules { --accent: #91e5ff; display: flex; flex-direction: column; color: inherit; text-decoration: none; border: 1px solid #41464b; background: #1b2024; border-radius: 12px; overflow: hidden; }
     .strategy { --accent: #d2ed8b; }
+    .rules { --accent: #f0cd8b; align-self: start; }
     .civilization { --accent: #f4c894; }
-    .civilization a { color: var(--accent); text-decoration: none; }
-    .civilization a:hover { text-decoration: underline; }
-    .civilization .play + .play { margin-top: 10px; }
+    .civilization a, .rules a { color: var(--accent); text-decoration: none; }
+    .civilization a:hover, .rules a:hover { text-decoration: underline; }
+    .civilization .play + .play, .rules .play + .play { margin-top: 10px; }
     nav > a:hover { border-color: var(--accent); }
     a:focus-visible { outline: 3px solid var(--accent); outline-offset: 4px; }
     img { display: block; width: 100%; height: auto; aspect-ratio: 16/9; object-fit: cover; }
@@ -36,7 +37,7 @@
   <main>
     <header>BrowserGames</header>
     <h1>Scegli il gioco</h1>
-    <nav aria-label="Giochi disponibili">
+    <nav aria-label="Titoli della raccolta">
       <a href="./guida/" aria-labelledby="play-night night">
         <img src="./covers/night.jpg" alt="" width="760" height="428">
         <div class="info"><small>Corse arcade · Computer</small><h2 id="night">NIGHT CIRCUIT</h2>
@@ -56,6 +57,69 @@
         <div class="info"><small>Gestionale di civiltà</small><h2 id="epoche">Epoche</h2>
           <p>Guida un popolo dalla Preistoria al Futuro, scegli le sue politiche e affronta le crisi.</p>
           <a class="play" href="./epoche-campagna/" aria-labelledby="play-campaign epoche"><span id="play-campaign">Gioca alla campagna</span><span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+      <a href="./solitario/index.html" aria-labelledby="play-solitario solitario">
+        <img src="./covers/solitario.jpg" alt="" width="768" height="432" loading="lazy" decoding="async">
+        <div class="info"><small>Carte · Computer</small><h2 id="solitario">Solitario</h2>
+          <p>Gioca a Klondike al tavolo del bar e completa le quattro basi, dall’asso al re.</p>
+          <span class="play"><span id="play-solitario">Gioca</span><span aria-hidden="true">→</span></span>
+        </div>
+      </a>
+      <article class="rules" aria-labelledby="scala-40">
+        <div class="info"><small>Carte · Computer</small><h2 id="scala-40">Scala 40</h2>
+          <p>Un giocatore, tre avversari controllati dal gioco ed eliminazione da 101 punti.</p>
+          <a class="play" href="./scala-40/tavolo.html" aria-labelledby="scala-40 table-scala-40"><span id="table-scala-40">Apri il tavolo</span><span aria-hidden="true">→</span></a>
+          <a class="play" href="./scala-40/index.html" aria-labelledby="scala-40 rules-scala-40"><span id="rules-scala-40">Leggi le regole</span><span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+      <article class="rules" aria-labelledby="scopa">
+        <div class="info"><small>Carte · Computer</small><h2 id="scopa">Scopa</h2>
+          <p>Tu contro un avversario automatico. Vince chi ha almeno 11 punti ed è in vantaggio. A parità si continua.</p>
+          <a class="play" href="./scopa/tavolo.html" aria-labelledby="scopa table-scopa"><span id="table-scopa">Apri il tavolo</span><span aria-hidden="true">→</span></a>
+          <a class="play" href="./scopa/index.html" aria-labelledby="scopa rules-scopa"><span id="rules-scopa">Leggi le regole</span><span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+      <article class="rules" aria-labelledby="briscola">
+        <div class="info"><small>Carte · Computer</small><h2 id="briscola">Briscola</h2>
+          <p>Una smazzata a due, tre carte in mano e rivincita dal mazzo.</p>
+          <a class="play" href="./briscola/index.html" aria-labelledby="briscola table-briscola"><span id="table-briscola">Apri il tavolo</span><span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+      <article class="rules" aria-labelledby="briscola-chiamata">
+        <div class="info"><small>Carte · Computer</small><h2 id="briscola-chiamata">Briscola chiamata</h2>
+          <p>Cinque posti, un’asta e un socio che si rivela giocando la carta chiamata.</p>
+          <a class="play" href="./briscola-chiamata/index.html" aria-labelledby="briscola-chiamata table-chiamata"><span id="table-chiamata">Apri il tavolo</span><span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+      <article class="rules" aria-labelledby="mercante">
+        <div class="info"><small>Carte · Computer</small><h2 id="mercante">Mercante in fiera</h2>
+          <p>Quaranta figure, otto lotti all’asta e tre premi coperti. Fai la tua offerta e scopri quanto vale la tua collezione.</p>
+          <a class="play" href="./mercante-in-fiera/index.html" aria-labelledby="mercante table-mercante"><span id="table-mercante">Apri il tavolo</span><span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+      <article class="rules" aria-labelledby="poker">
+        <div class="info"><small>Carte · Computer</small><h2 id="poker">Poker a cinque carte</h2>
+          <p>Quattro posti, un cambio e due giri di puntate. Gioca fino a otto mani contro tre avversari.</p>
+          <a class="play" href="./poker/index.html" aria-labelledby="poker table-poker"><span id="table-poker">Apri il tavolo</span><span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+      <article class="rules" aria-labelledby="sette-e-mezzo">
+        <div class="info"><small>Carte · Computer</small><h2 id="sette-e-mezzo">Sette e mezzo</h2>
+          <p>Chiedi carta o fermati. Sfida il banco con quaranta carte italiane e il re di denari come matta.</p>
+          <a class="play" href="./sette-e-mezzo/index.html" aria-labelledby="sette-e-mezzo table-sette"><span id="table-sette">Apri il tavolo</span><span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+      <article class="rules" aria-labelledby="blackjack">
+        <div class="info"><small>Carte · Computer</small><h2 id="blackjack">Blackjack</h2>
+          <p>Gioca contro il banco con sei mazzi. Chiedi carta, dividi una coppia o raddoppia la posta.</p>
+          <a class="play" href="./blackjack/index.html" aria-labelledby="blackjack table-blackjack"><span id="table-blackjack">Apri il tavolo</span><span aria-hidden="true">→</span></a>
+        </div>
+      </article>
+      <article class="rules" aria-labelledby="texas-holdem">
+        <div class="info"><small>Carte · Computer</small><h2 id="texas-holdem">Texas Hold’em</h2>
+          <p>Sei posti, due carte private e cinque carte comuni. Gioca un torneo no-limit fino all’ultima fiche.</p>
+          <a class="play" href="./texas-holdem/index.html" aria-labelledby="texas-holdem table-texas"><span id="table-texas">Apri il tavolo</span><span aria-hidden="true">→</span></a>
         </div>
       </article>
     </nav>

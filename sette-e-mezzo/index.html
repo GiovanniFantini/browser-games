@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#292018">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="style.css">
+  <title>Sette e mezzo | BrowserGames</title>
+</head>
+<body>
+  <main>
+    <header class="mast">
+      <a id="exit" href="../index.html">← Raccolta</a>
+      <div class="brand"><div class="brand-seal" aria-hidden="true">7½</div><div><small>Il tavolo dell’osteria</small><h1>Sette e mezzo</h1></div></div>
+      <nav aria-label="Oggetti del tavolo"><button id="book">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuova sessione" aria-label="Nuova sessione">↻</button></nav>
+    </header>
+    <div class="layout">
+      <section id="arena" aria-label="Il banco e i tre avventori">
+        <canvas id="scene" aria-hidden="true"></canvas>
+        <div class="arena-head"><span id="round"></span><span id="phase"></span></div>
+        <div class="guests"><section id="seat-1" class="seat"></section><section id="seat-2" class="seat"></section><section id="seat-3" class="seat"></section></div>
+        <div class="center">
+          <button id="deck" class="deck-object" aria-label="Chiedi carta dal mazzo" disabled><img id="deck-image" alt="" draggable="false"><span>Carta</span></button>
+          <button id="felt" class="felt-object" disabled><span id="felt-icon" aria-hidden="true">◆</span><span id="felt-label">Porta la posta</span></button>
+          <button id="stand" class="stand-object" title="Tessera per stare" disabled><span aria-hidden="true">✋</span>Sto</button>
+          <button id="next" hidden></button>
+        </div>
+        <section id="seat-0" class="seat human" aria-label="Il tuo posto"></section>
+      </section>
+      <aside class="ledger" aria-label="Registro del banco">
+        <header class="ledger-head"><span>Osteria</span><span aria-hidden="true">✦</span><span id="ledger-round">Giro 1</span></header>
+        <section class="turn"><small id="kicker">Al banco</small><h2 id="heading">Apertura</h2><p id="status" role="status"></p><button id="demo-button" hidden>Mostra i gesti</button></section>
+        <section id="wallet">
+          <div class="line"><h2>Il borsello</h2><span id="balance"></span></div>
+          <div class="chips">
+            <button data-denom="1" class="chip one" aria-label="Aggiungi un gettone">1</button>
+            <button data-denom="2" class="chip two" aria-label="Aggiungi due gettoni">2</button>
+            <button data-denom="5" class="chip five" aria-label="Aggiungi cinque gettoni">5</button>
+            <button id="stack" title="Prepara la massima posta consentita">Max</button>
+          </div>
+          <div class="tray-line"><button id="less" aria-label="Togli un gettone">−1</button><button id="tray"><small>Posta</small><strong id="draft">0</strong></button><button id="clear">Azzera</button></div>
+          <p id="bounds"></p>
+        </section>
+        <section class="accounts"><div class="line"><h2>Poste sul panno</h2><span id="escrow">0</span></div><div id="payments" aria-live="polite"></div></section>
+        <div id="notice" role="status"></div><button id="retry" hidden>Riprova il salvataggio</button>
+      </aside>
+    </div>
+  </main>
+  <dialog id="rules"><button class="close" aria-label="Chiudi">×</button><small>Il libretto dell’osteria</small><h2>Sette e mezzo</h2>
+    <h3>Il giro</h3><p>Tu, due avventori e il banco iniziate con 40 gettoni a testa. Punta da 1 a 5, entro il saldo e la copertura del banco. Trascina le fiches sul piattino e il piattino sul panno. Puoi anche fare clic sui tagli e poi sul piattino. La rotellina, −1 e Azzera correggono una posta preparata. Max prende la pila consentita.</p>
+    <h3>Carta oppure sto</h3><p>Ognuno vede la propria prima carta. Le pescate successive sono scoperte per tutti. Trascina il mazzo sul panno per chiedere una carta oppure la tessera Sto per fermarti. Puoi anche fare clic sul mazzo o sul panno. A sette e mezzo ti fermi automaticamente. Se sballi, il banco incassa subito. Tieni premuto il tavolo durante le mosse degli altri per accelerarle.</p>
+    <h3>Punti e matta</h3><p>Le carte da asso a sette valgono il loro numero. Fante, cavallo e re valgono mezzo punto. La matta è il re di denari. Da sola vale mezzo; insieme ad altre carte prende il valore più favorevole fra mezzo e gli interi da 1 a 7. Quando neppure mezzo evita lo sballo vale mezzo. Il valore applicato è scritto vicino alla mano quando è visibile.</p>
+    <h3>Il banco paga</h3><p>Il banco vince le parità. Una vittoria paga altrettanto oltre alla restituzione della posta. Un sette naturale e una figura naturale dello stesso seme nelle prime due carte fanno un reale. Un reale vincente paga il doppio oltre alla restituzione della posta. Scegli «Regola una posta» per effettuare un pagamento alla volta. Il banco passa a ogni giro al successivo avversario con almeno due gettoni.</p>
+    <p>Il mazzo viene rimescolato a ogni giro. La sessione termina dopo otto giri, quando non puoi più puntare o manca un banco che possa coprire la posta minima. Il libretto mette in pausa le mosse automatiche. La sessione riprende dall’ultima azione confermata.</p>
+  </dialog>
+  <dialog id="confirm"><button class="close" aria-label="Annulla">×</button><h2>Riaprire il banco?</h2><p>La sessione attuale sarà sostituita da una nuova con 40 gettoni per posto.</p><div class="dialog-actions"><button class="close">Continua la sessione</button><button id="restart-yes">Nuova sessione</button></div></dialog>
+  <div id="ghost" hidden aria-hidden="true"></div><div id="demo" hidden aria-hidden="true">☞</div>
+  <script type="module" src="src/ui.js"></script>
+</body>
+</html>

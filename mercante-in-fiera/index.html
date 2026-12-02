@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#eee5cd">
+  <link rel="icon" href="data:,">
+  <title>Mercante in fiera | L’asta illustrata</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="fair">
+  <header class="mast">
+    <a id="exit" href="../index.html">← Raccolta</a>
+    <div class="brand"><div class="tent" aria-hidden="true"></div><div><small>L’asta illustrata</small><h1>Mercante in fiera</h1></div></div>
+    <nav aria-label="Oggetti del banco">
+      <button id="book" aria-haspopup="dialog">Regole</button>
+      <button id="audio" aria-pressed="false">Suono</button>
+      <button id="new" title="Prepara una nuova fiera" aria-label="Nuova fiera">↻</button>
+    </nav>
+  </header>
+  <div class="show">
+    <section class="arena" id="arena" aria-labelledby="heading">
+      <canvas id="scene" aria-hidden="true"></canvas>
+      <div class="stage-head"><span class="stage-label" id="phase">Banco d’asta</span><div class="deck-label"><img id="deck-back" alt=""><span id="counter"></span></div></div>
+      <div class="bidding-floor">
+        <div class="merchant">
+          <canvas id="portrait" width="360" height="320" aria-label="Il mercante con il martelletto" role="img"></canvas>
+          <span>Il mercante</span>
+        </div>
+        <div class="display">
+          <h2 id="heading">Apertura della fiera</h2>
+          <div id="lot" role="group" aria-label="Lotto, deposita qui l’offerta"><div id="lot-cards"></div><div id="offer-sign" aria-live="polite"></div></div>
+          <button id="draw" class="draw-object" hidden>Volta la carta</button>
+        </div>
+      </div>
+      <div class="announcement" role="status" id="status"></div>
+    </section>
+    <aside class="ledger" aria-labelledby="prize-title">
+      <div class="ledger-top"><small>Cassa della fiera</small><span class="seal" aria-hidden="true">❖</span></div>
+      <div class="pot"><h2 id="prize-title">Montepremi</h2><span><b id="pot">0</b> gettoni</span></div>
+      <div id="prizes" aria-label="Carte premio"></div>
+      <h3>I compratori</h3>
+      <div id="buyers"></div>
+    </aside>
+  </div>
+  <div class="bench">
+    <section class="purse" aria-labelledby="purse-title">
+      <div class="section-title"><h2 id="purse-title">Il tuo borsello</h2><span id="balance"></span></div>
+      <div id="wallet" class="wallet" inert>
+        <div class="denoms" aria-label="Tagli dei gettoni">
+          <button data-denom="1" class="chip one" aria-label="Aggiungi 1 gettone">1</button>
+          <button data-denom="5" class="chip five" aria-label="Aggiungi 5 gettoni">5</button>
+          <button data-denom="10" class="chip ten" aria-label="Aggiungi 10 gettoni">10</button>
+          <button id="stack" class="stack" aria-label="Prepara l’intero saldo">Tutti</button>
+        </div>
+        <button id="tray" class="tray" aria-label="Offerta preparata"><span>Offerta</span><b id="draft">0</b></button>
+        <button id="pass" class="pass" aria-label="Passa per questo lotto">Passo</button>
+      </div>
+      <div class="adjust"><span id="bounds"></span><button id="minus" title="Togli un gettone">−1</button><button id="clear" title="Svuota l’offerta">Svuota</button></div>
+      <p class="hint" id="hint"></p>
+    </section>
+    <section class="album" aria-labelledby="album-title">
+      <div class="section-title"><h2 id="album-title">Le tue figure</h2><span id="album-count"></span></div>
+      <div class="strip" id="gallery"></div>
+    </section>
+  </div>
+  <p id="notice" role="status" aria-live="polite"></p>
+  <button id="retry" hidden>Riprova il salvataggio</button>
+</main>
+<dialog id="rules" aria-labelledby="rules-title">
+  <button class="close" aria-label="Chiudi le regole">×</button><small>Il libretto del banco</small><h2 id="rules-title">Le regole della fiera</h2>
+  <p>Tu e tre rivali iniziate con 100 gettoni ciascuno. Ognuno ne versa 10 nella cassa e riceve quattro figure. Il mercante accantona in segreto tre carte premio dal secondo mazzo.</p>
+  <h3>Prepara la tua offerta</h3><p>Trascina gettoni dal borsello al piattino Offerta o fai clic sui tagli. Per correggere, usa la rotellina sul piattino, togli un gettone o svuotalo. Per offrire tutto prendi la base della pila Tutti. Trascina l’offerta davanti al lotto per confermare. Puoi anche fare clic sul piattino per confermare.</p>
+  <p>Trascina il segnaposto Passo verso il lotto o fai clic su Passo per ritirarti fino al lotto successivo. Si procede in senso orario. Ogni rilancio supera l’offerta corrente di almeno un gettone. Vince l’ultimo offerente. Se tutti passano, il mercante ripartisce le figure gratis a rotazione.</p>
+  <h3>Le figure e i premi</h3><p>Terminati gli otto lotti, il mercante divide la cassa fra i tre premi. Volta il mazzo per eliminare una figura alla volta. Alla fine scopri i tre premi e ritira i gettoni delle figure che possiedi. Vince chi chiude con più gettoni, anche a pari merito.</p>
+  <p>Seleziona un compratore per sfogliare tutte le sue figure, poi scegli la carta che vuoi ingrandire. Tieni premuto il panno per accelerare gli avversari. Durante l’estrazione puoi tenere premuto il mazzo per voltare più carte. Il libretto e gli album mettono il tavolo in pausa. La partita si salva dopo ogni mossa.</p>
+</dialog>
+<dialog id="inspect" aria-labelledby="inspect-title"><button class="close" aria-label="Chiudi l’album">×</button><small id="inspect-label">Album delle figure</small><h2 id="inspect-title"></h2><div id="inspect-body"></div></dialog>
+<dialog id="restart" aria-labelledby="restart-title"><button class="close" aria-label="Annulla">×</button><small>Nuova partita</small><h2 id="restart-title">Riaprire la fiera?</h2><p>Una nuova distribuzione sostituirà la partita salvata.</p><div class="dialog-actions"><button class="close-back">Continua la fiera</button><button id="restart-yes">Distribuisci di nuovo</button></div></dialog>
+<div id="ghost" hidden aria-hidden="true"></div>
+<script type="module" src="src/ui.js"></script>
+</body>
+</html>

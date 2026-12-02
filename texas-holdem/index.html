@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#111a24"><link rel="icon" href="data:,">
+  <title>Texas Hold’em | BrowserGames</title><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main>
+<header class="mast"><div class="brand"><div class="suit" aria-hidden="true">♠</div><div><small>Poker · Torneo no-limit</small><h1>Texas Hold’em</h1></div></div>
+<nav aria-label="Sala"><a id="exit" href="../index.html">← Raccolta</a><button id="help">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuovo torneo" aria-label="Nuovo torneo">↻</button></nav></header>
+<div class="layout"><section class="table-wrap">
+<section id="arena" aria-label="Tavolo da poker a sei posti">
+<canvas id="scene" aria-hidden="true"></canvas>
+<div class="rail"><span id="round"></span><span id="blinds"></span></div>
+<div class="community"><div class="street" id="street"></div><div id="board" aria-label="Carte comuni"></div><div id="pot" aria-label="Piatto"><span class="pot-stack" aria-hidden="true"></span><span id="pot-value"></span></div></div>
+<section class="seat hero" id="seat-0"><span class="seat-name"></span><button class="cards" id="peek" aria-label="Consulta le tue carte"></button><span class="seat-detail"></span></section>
+<section class="seat" id="seat-1"><span class="seat-name"></span><div class="cards"></div><span class="seat-detail"></span></section>
+<section class="seat" id="seat-2"><span class="seat-name"></span><div class="cards"></div><span class="seat-detail"></span></section>
+<section class="seat" id="seat-3"><span class="seat-name"></span><div class="cards"></div><span class="seat-detail"></span></section>
+<section class="seat" id="seat-4"><span class="seat-name"></span><div class="cards"></div><span class="seat-detail"></span></section>
+<section class="seat" id="seat-5"><span class="seat-name"></span><div class="cards"></div><span class="seat-detail"></span></section>
+</section>
+<div id="table-tools" aria-label="Oggetti sul panno"><button id="fold" class="table-object">Scarta</button><button id="call" class="table-object"></button><button id="check" class="table-object">Bussa · Check</button><button id="raise" class="table-object brass"></button><button id="next" class="table-object brass"></button><button id="watch" class="table-object brass">Segui il torneo</button><span id="turn-note"></span></div>
+</section>
+<aside class="ledger"><section class="decision"><small id="phase">Torneo</small><h2 id="heading">Al tavolo</h2><p id="status" role="status"></p><button id="demo">Mostra il gesto</button></section>
+<section id="wager"><div class="line"><h3>Le tue fiches</h3><span id="balance"></span></div><div class="chips"><button class="chip ivory" data-denom="1">1</button><button class="chip red" data-denom="5">5</button><button class="chip blue" data-denom="25">25</button><button class="stack" id="allin" title="Prepara l’intero stack">All-in</button></div><div class="draft-line"><span>Totale di strada</span><button id="draft" title="Togli una fiche dalla cifra preparata">0</button><button id="clear" title="Annulla la preparazione" aria-label="Annulla la preparazione">×</button></div><p id="bounds"></p></section>
+<section class="history"><div class="line"><h3>Piatti</h3><span id="street-label"></span></div><div id="pots"></div><div id="payments" aria-live="polite"></div></section>
+<p id="notice" role="status"></p><button id="retry" hidden>Riprova il salvataggio</button></aside></div>
+</main>
+<dialog id="rules"><button class="close" aria-label="Chiudi">×</button><small>Regole di casa</small><h2>Texas Hold’em</h2>
+<h3>Il torneo</h3><p>Sei giocatori, 100 fiches a testa. Vince chi raccoglie tutte le 600 fiches. Ogni quattro mani i bui salgono da 1/2 a 2/4, 4/8, 8/16, 16/32, 32/64 e infine 64/128. D indica il mazziere, PB il piccolo buio, GB il grande buio. A due giocatori il mazziere paga il piccolo buio e parla per primo prima del flop.</p>
+<h3>Carte e parola</h3><p>Puoi consultare le tue due carte con un clic o sollevandole verso il centro. Il banco brucia una carta prima del flop di tre carte, del turn e del river. Dopo il flop parla per primo il primo posto attivo alla sinistra del mazziere.</p>
+<h3>Gesti al tavolo</h3><p>Trascina le tue carte su «Scarta» per abbandonare. Porta «Vedi» al piatto per coprire la chiamata oppure scorri il gettone «Bussa» sul panno per fare check. Il clic su ciascun oggetto esegue la stessa mossa.</p>
+<h3>Puntate e rilanci</h3><p>Il totale comprende quanto hai già messo nella strada. Aggiungi fiches da 1, 5 o 25 con un clic o trascinale sul panno. La rotellina affina la cifra di una fiche. Tocca il totale per togliere una fiche o × per cancellare. Trascina il totale sul piatto oppure tocca «Punta» o «Rilancia» per confermare. Prendi la base della pila «All-in» per preparare l’intero stack.</p>
+<h3>All-in e piatti</h3><p>Un all-in inferiore al rilancio minimo non costituisce un rilancio pieno. Per chi ha già parlato, uno o più rilanci corti riaprono il diritto di rilanciare quando l’aumento complessivo raggiunge un rilancio pieno. Ogni giocatore contende i piatti che ha coperto. Una quota senza avversario torna al proprietario.</p>
+<h3>Alla resa dei conti</h3><p>Vince la migliore combinazione di cinque carte fra le due private e le cinque comuni, anche usando solo il board. A parità si divide, assegnando le eventuali fiches indivisibili in senso orario a sinistra del mazziere. Chi ha passato tiene le carte coperte. Se resti senza fiches puoi seguire il torneo o cominciarne un altro.</p>
+<p>Tieni premuto sul tavolo durante un turno avversario per accelerare. Puoi tornare alla raccolta e riprendere dall’ultima mossa salvata sullo stesso browser.</p></dialog>
+<dialog id="confirm"><button class="close" aria-label="Annulla">×</button><small>Torneo no-limit</small><h2>Nuovo torneo?</h2><p>Il tavolo ripartirà con 100 fiches a testa. La sessione corrente verrà sostituita.</p><button class="close inline">Continua il torneo</button><button id="restart-yes">Ricomincia</button></dialog>
+<div id="ghost" hidden aria-hidden="true"></div><script type="module" src="src/ui.js"></script>
+</body></html>

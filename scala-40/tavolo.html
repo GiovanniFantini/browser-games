@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#1e1a16">
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="./tavolo.css">
+  <title>Scala 40 | Il tavolo del circolo</title>
+  <script defer src="./smazzata.js"></script>
+  <script defer src="./avversari.js"></script>
+  <script defer src="./arte-carte.js"></script>
+  <script defer src="./arte-tavolo.js"></script>
+  <script defer src="./tavolo.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a href="../index.html">← Raccolta</a>
+    <h1>Scala 40</h1>
+    <a href="./index.html">Libretto delle regole <span aria-hidden="true">↗</span></a>
+  </header>
+  <main class="room">
+    <figure class="scene" aria-labelledby="scene-title" aria-describedby="scene-description">
+      <canvas id="table" aria-hidden="true"></canvas>
+      <figcaption class="label sample" id="scene-title" tabindex="-1">Smazzata 1</figcaption>
+      <p class="match-score" hidden></p>
+      <a class="table-sound" href="#table" hidden></a>
+      <p class="sr-only" id="scene-description"></p>
+      <span class="label seat seat-left" aria-hidden="true">Ovest</span>
+      <span class="label seat seat-top" aria-hidden="true">Nord</span>
+      <span class="label seat seat-right" aria-hidden="true">Est</span>
+      <span class="label pile pile-deck" aria-hidden="true">Tallone<span class="pile-count" hidden></span></span>
+      <span class="label pile pile-discard" aria-hidden="true">Pozzo</span>
+      <span class="label rack" aria-hidden="true">Il tuo leggio</span>
+      <div class="meld-jokers" aria-hidden="true"></div>
+      <div class="attachment-targets" aria-hidden="true"></div>
+      <div class="opening-zone" hidden>
+        <p class="opening-caption">La tua apertura</p>
+        <div class="opening-games"></div>
+        <div class="opening-seal" aria-hidden="true">Apri</div>
+        <p class="opening-total" role="status"></p>
+      </div>
+      <div class="meld-check" hidden>
+        <p class="meld-caption" role="status"></p>
+        <div class="meld-choices"></div>
+      </div>
+      <p class="turn-hint" role="status" hidden></p>
+      <p class="hand-hint" hidden>Trascina una carta per spostarla. Clicca più carte e trascinane una per spostarle insieme.</p>
+      <p class="sr-only" id="hand-feedback" role="status"></p>
+      <p class="status" role="status" hidden></p>
+      <section class="scorecard" aria-labelledby="score-title" hidden>
+        <h2 id="score-title" tabindex="-1"></h2>
+        <p class="score-summary"></p>
+        <table>
+          <thead><tr><th scope="col">Posto</th><th scope="col">Carte residue</th><th scope="col">Penalità</th><th scope="col">Totale</th><th scope="col">Esito</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="score-actions">
+          <a class="deck-action" href="#table" data-action="next">Distribuisci</a>
+          <a class="deck-action" href="#table" data-action="rematch">Rivincita</a>
+        </div>
+      </section>
+    </figure>
+  </main>
+</body>
+</html>

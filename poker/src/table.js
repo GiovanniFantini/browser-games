@@ -1,0 +1,222 @@
+import { act, newGame, viewFor } from './engine.js';
+
+export { chooseNpcAction } from './npc.js';
+
+const SAVE_KEY = 'browser-games.poker.v1';
+const BACKUP_KEY = SAVE_KEY + '.riserva';
+const VERSION = 2;
+const MAX_ACTIONS = 2_000;
+const LEGACY_NPC_STATE = 0;
+const UINT32_SIZE = 0x100000000;
+
+function freshSeed() {
+  return globalThis.crypto.getRandomValues(new Uint32Array(1))[0];
+}
+
+function isUint32(value) {
+  return Number.isInteger(value) && value >= 0 && value < UINT32_SIZE;
+}
+
+function advanceNpcState(state) {
+  return (state + 0x6d2b79f5) >>> 0;
+}
+
+function npcRoll(state) {
+  // Mulberry32. Le letture ripetono lo stesso tiro fino alla conferma.
+  let value = advanceNpcState(state);
+  value = Math.imul(value ^ (value >>> 15), value | 1);
+  value ^= value + Math.imul(value ^ (value >>> 7), value | 61);
+  return ((value ^ (value >>> 14)) >>> 0) / UINT32_SIZE;
+}
+
+function tableError(code, message) {
+  return Object.assign(new Error(message), { code });
+}
+
+function decode(text) {
+  if (text === null) return null;
+  try {
+    const { version, revision, seed, history, npcRngState } = JSON.parse(text);
+    if ((version !== 1 && version !== VERSION) ||
+        !Number.isSafeInteger(revision) || !isUint32(seed) ||
+        !Array.isArray(history) || history.length > MAX_ACTIONS || revision < history.length ||
+        (version === VERSION && !isUint32(npcRngState))) return null;
+
+    return {
+      version,
+      revision,
+      state: history.reduce(act, newGame(seed)),
+      // Valore stabile per le partite prive di un flusso NPC salvato.
+      npcRngState: version === 1 ? LEGACY_NPC_STATE : npcRngState
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function openTable() {
+  let state;
+  let npcRngState;
+  let revision = 0;
+  let observed;
+  let primaryValid = false;
+  let notice = '';
+
+  function view() {
+    return { ...viewFor(state, 0), revision };
+  }
+
+  function npcView() {
+    const seat = state.turn;
+    if (!Number.isInteger(seat) || seat < 1 || seat > 3) return null;
+    return { ...viewFor(state, seat), revision, npcRoll: npcRoll(npcRngState) };
+  }
+
+  function startNewGame() {
+    state = newGame(freshSeed());
+    npcRngState = freshSeed();
+  }
+
+  function read() {
+    const storage = globalThis.localStorage;
+    return [storage.getItem(SAVE_KEY), storage.getItem(BACKUP_KEY)];
+  }
+
+  function unchanged(copies) {
+    return observed?.[0] === copies[0] && (primaryValid || observed[1] === copies[1]);
+  }
+
+  function refresh() {
+    let copies;
+    try {
+      copies = read();
+    } catch {
+      if (!state) startNewGame();
+      return { changed: false, view: view(), notice: 'Salvataggio locale non accessibile.' };
+    }
+    if (unchanged(copies)) return { changed: false, view: view(), notice };
+
+    const [main, backup] = copies;
+    const saved = decode(main);
+    const recovered = saved ?? decode(backup);
+    primaryValid = Boolean(saved);
+    notice = '';
+    const canRecover = recovered && (saved || recovered.revision >= revision);
+    if (canRecover) {
+      ({ state, revision, npcRngState } = recovered);
+      if (!saved) notice = 'Partita ripresa dalla copia di riserva.';
+    } else if (main !== null || backup !== null) {
+      if (state) {
+        notice = 'Salvataggio illeggibile. La partita aperta è ancora disponibile.';
+      } else {
+        startNewGame();
+        revision = Date.now();
+        notice = 'Salvataggio illeggibile. Inizia una nuova partita.';
+      }
+    } else {
+      if (state) revision++;
+      startNewGame();
+    }
+    observed = copies;
+
+    if (canRecover && recovered.version === 1) {
+      const recoveryNotice = notice;
+      try {
+        commit(state, npcRngState, revision, 0);
+        notice = recoveryNotice;
+      } catch (error) {
+        if (error.code !== 'stale') notice = error.message;
+      }
+    }
+    return { changed: true, view: view(), notice };
+  }
+
+  function checkCurrent(expectedRevision) {
+    let copies;
+    try {
+      copies = read();
+    } catch {
+      throw tableError('storage', 'Salvataggio locale non accessibile.');
+    }
+    if (!unchanged(copies)) {
+      refresh();
+      throw tableError('stale', 'La partita è cambiata in un’altra scheda.');
+    }
+    if (expectedRevision !== revision) {
+      throw tableError('stale', 'Il tavolo è già avanzato.');
+    }
+  }
+
+  function commit(next, nextNpcRngState, expectedRevision, increment = 1) {
+    checkCurrent(expectedRevision);
+    const nextRevision = revision + increment;
+    if (!Number.isSafeInteger(nextRevision)) {
+      throw tableError('storage', 'Impossibile aggiornare la revisione del salvataggio.');
+    }
+    const text = JSON.stringify({
+      version: VERSION, revision: nextRevision, seed: next.seed, history: next.history,
+      npcRngState: nextNpcRngState
+    });
+    const storage = globalThis.localStorage;
+    try {
+      storage.setItem(SAVE_KEY, text);
+    } catch {
+      throw tableError('storage', 'Impossibile salvare la partita.');
+    }
+
+    observed[0] = text;
+    primaryValid = true;
+    state = next;
+    npcRngState = nextNpcRngState;
+    revision = nextRevision;
+    notice = '';
+    try {
+      storage.setItem(BACKUP_KEY, text);
+      observed[1] = text;
+    } catch {
+      // La copia principale contiene già tutta la mossa confermata.
+    }
+    return view();
+  }
+
+  function perform(action, expectedRevision) {
+    checkCurrent(expectedRevision);
+    let next;
+    try {
+      next = act(state, action);
+    } catch (error) {
+      throw tableError('invalid', error.message);
+    }
+    const { seat } = next.history.at(-1);
+    const nextNpcRngState = seat > 0 ? advanceNpcState(npcRngState) : npcRngState;
+    return commit(next, nextNpcRngState, expectedRevision);
+  }
+
+  function report(write) {
+    try {
+      return { ok: true, view: write() };
+    } catch (error) {
+      return { ok: false, view: view(), reason: error.code, message: error.message };
+    }
+  }
+
+  refresh();
+  if (observed?.every(copy => copy === null)) {
+    try {
+      commit(state, npcRngState, revision, 0);
+    } catch (error) {
+      notice = error.message;
+    }
+  }
+
+  return {
+    view,
+    npcView,
+    act: (action, expectedRevision) => report(() => perform(action, expectedRevision)),
+    restart: expectedRevision => report(() => {
+      checkCurrent(expectedRevision);
+      return commit(newGame(freshSeed()), freshSeed(), expectedRevision);
+    }),
+    refresh
+  };
+}
