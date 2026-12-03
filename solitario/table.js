@@ -113,7 +113,8 @@
         from: reserveDeck, to: reserveDeck,
         offset: TableScene.dragOffset(reserveGrip, ...pointerAt(hover)), progress: 0,
       };
-      renderer.render(pending?.items ?? lifted?.items, transfer, offset, reserveDeck, reserveMotion ?? holdingReserve);
+      renderer.render(pending?.items ?? lifted?.items, transfer, offset, reserveDeck,
+        reserveMotion ?? holdingReserve, pending?.choices ?? lifted?.choices);
       updateGuidance();
       // Start the sound only after drawing the contact frame.
       if (landing) audio.contact(landing);
@@ -316,11 +317,15 @@
     };
   }
 
-  function clickCards(items, origin) {
-    const choices = [
+  function legalTargets(items) {
+    return [
       ...initialDeal.tableau.map((_, column) => ({ column })),
       ...initialDeal.foundations.map((_, foundation) => ({ foundation })),
     ].filter(target => moveFor(items, target));
+  }
+
+  function clickCards(items, origin) {
+    const choices = lifted.choices;
     if (choices.length === 1) {
       const [target] = choices;
       moveCards(items, target, moveFor(items, target), origin);
@@ -408,7 +413,10 @@
       const items = TableScene.grabbable(item);
       stockPressed = Boolean(TableScene.stockAt(...point, item));
       if (!stockPressed && !items) return;
-      if (items) lifted = TableScene.grasp(items, ...point);
+      if (items) {
+        lifted = TableScene.grasp(items, ...point);
+        lifted.choices = legalTargets(lifted.items);
+      }
     }
     hover = event;
     pressedAt = event;

@@ -8,7 +8,7 @@ let view = table.view();
 let scene = mountScene($('#scene'));
 let draft = 0, timer = 0, hold = 0;
 let dragging = null, suppressClick = false, fast = false, closed = false, writing = false;
-let retry = null, demo = null, demoRun = 0, demoSeen = false;
+let retry = null, demo = null, demoRun = 0;
 let audio, muted = false;
 const seatKeys = [];
 let paymentKey = '';
@@ -16,7 +16,7 @@ const reasonText = { bust: 'Sballo', 'bank-bust': 'Banco sballato', tie: 'Parit�
 const phaseNames = { bet:'Le poste', play:'Gli avventori', bank:'La mano del banco', pay:'I pagamenti', result:'Giro concluso', finished:'Sessione conclusa' };
 const statusNames = { waiting:'', ready:'', playing:'', stood:'Sta', bust:'Sballato', paid:'', skipped:'Salta il giro', bank:'' };
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-try { muted = localStorage.getItem('sette-mezzo.mute') === '1'; demoSeen = localStorage.getItem('sette-mezzo.gesti') === '1'; } catch {}
+try { muted = localStorage.getItem('sette-mezzo.mute') === '1'; } catch {}
 
 function node(tag, className = '', value) {
   const item = document.createElement(tag);
@@ -69,10 +69,10 @@ function renderSeat(seat) {
   }
   const meta = node('div','seat-meta');
   const parts = [];
-  if(seat !== view.bank) parts.push('Posta '+player.bet);
+  if(seat !== view.bank && player.bet) parts.push('Posta '+player.bet);
   if(statusNames[player.status]) parts.push(statusNames[player.status]);
   if(player.outcome) parts.push(reasonText[player.outcome.reason]+' '+signed(player.outcome.delta));
-  if(!parts.length)parts.push('Cassa del banco');
+  meta.hidden = !parts.length;
   meta.textContent = parts.join(' · ');
   const info = node('div','score');
   const labels = [];
@@ -88,6 +88,7 @@ function updateWallet() {
   set('#draft',draft);
   set('#bounds',legal.bet ? 'Min '+legal.minBet+' · Max '+legal.maxBet+' · Totale '+draft : 'Posta del giro '+view.players[0].bet);
   set('#balance',view.players[0].balance+' gettoni');
+  $('#wallet').hidden = !legal.bet;
   $('#wallet').inert = !!retry;
   for (const chip of document.querySelectorAll('[data-denom]'))chip.disabled = !legal.bet || draft+Number(chip.dataset.denom)>legal.maxBet;
   $('#stack').disabled = $('#tray').disabled = !legal.bet;
@@ -137,10 +138,7 @@ function render() {
   updateWallet();payments();
   $('#retry').hidden=!retry;
   $('#restart').disabled=Boolean(retry);
-  if(!demoSeen&&view.legal.hit&&!document.hidden) {
-    demoSeen=true;
-    requestAnimationFrame(showDemo);
-  }
+
   schedule();
 }
 
@@ -194,7 +192,7 @@ async function showDemo(){
   stopDemo();const run=demoRun;
   if(!view.legal.hit)return;
   set('#status','Carta: porta il mazzo sul panno. Sto: porta la tessera sul panno. Entrambi funzionano anche con un clic.');
-  if(reduced.matches){rememberDemo();return;}
+  if(reduced.matches)return;
   const felt=$('#felt').getBoundingClientRect(),el=$('#demo');
   for(const id of ['#deck','#stand']){
     if(demoRun!==run||!view.legal.hit||closed)return;
@@ -205,9 +203,8 @@ async function showDemo(){
     demo=el.animate([{opacity:0},{opacity:1,offset:.2},{transform:'translate('+dx+'px,'+dy+'px)',opacity:1,offset:.78},{transform:'translate('+dx+'px,'+dy+'px)',opacity:0}],{duration:900,fill:'both',easing:'ease-in-out'});
     try{await demo.finished;}catch{return;}
   }
-  if(demoRun===run){el.hidden=true;demo=null;rememberDemo();}
+  if(demoRun===run){el.hidden=true;demo=null;}
 }
-function rememberDemo(){try{localStorage.setItem('sette-mezzo.gesti','1');}catch{}}
 function cancelDrag(){
   dragging=null;clearTimeout(hold);
   if(fast){fast=false;schedule();}
@@ -319,13 +316,14 @@ document.addEventListener('click',e=>{
     case 'less':setDraft(draft-1);break;
     case 'clear':setDraft(0);break;
     case 'next':next();break;
+    case 'record':openDialog('record-book');break;
     case 'book':openDialog('rules');break;
     case 'restart':case 'replace':openLobby(false);break;
     case 'cancel-start':cancelStart();break;
     case 'resume':entered=true;$('#confirm').close();render();break;
     case 'restart-yes':play({type:'restart',seat:0,difficulty:document.querySelector('input[name=difficulty]:checked').value});break;
     case 'audio':muted=!muted;try{localStorage.setItem('sette-mezzo.mute',muted?'1':'0');}catch{}if(!muted)wake();syncAudio();break;
-    case 'demo-button':showDemo();break;
+    case 'demo-button':$('#record-book').close();showDemo();break;
     case 'retry':if(retry){const pending=retry;retry=null;play(pending.action,pending.revision);}break;
   }
 });

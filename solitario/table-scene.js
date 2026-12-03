@@ -173,7 +173,7 @@ function createTableScene(placeCards, deal) {
     return tableauSlots.filter((_, column) => !deal.tableau[column].length);
   }
 
-  return { aspect, camera, card, lift, felt, cards, foundationSlots, emptyTableau, slots, piles, syncPiles,
+  return { aspect, camera, card, lift, felt, cards, tableauSlots, foundationSlots, emptyTableau, slots, piles, syncPiles,
     syncBoard, project, pick, grabbable, grasp, dragOffset, liftedAt, stockAt, dropTarget, reserve, contains, onFelt };
 }
 

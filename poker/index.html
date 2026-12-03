@@ -14,6 +14,7 @@
       <a id="exit" href="../index.html">← Raccolta</a>
       <div class="brand"><div class="mark" aria-hidden="true"><i></i><i></i><i></i></div><div><small>FIVE CARD DRAW</small><h1>Poker</h1></div></div>
       <nav aria-label="Oggetti del tavolo">
+        <button id="open-journal" aria-haspopup="dialog">Registro</button>
         <button id="book" aria-haspopup="dialog">Regole</button>
         <button id="audio" aria-pressed="false">Suono</button>
         <button id="restart" title="Nuova sessione" aria-label="Nuova sessione">↻</button>
@@ -23,14 +24,14 @@
       <section id="arena" aria-label="Tavolo a quattro posti">
         <canvas id="scene" aria-hidden="true"></canvas>
         <div class="rim" aria-hidden="true"></div>
-        <div class="game-info"><span id="hand-number"></span><span class="dot">◆</span><span id="phase"></span></div>
+        <div class="game-info"><span id="hand-number"></span><span class="dot">◆</span><span id="phase"></span><span id="heading" role="status"></span></div>
         <div class="seat left" id="seat-1"></div>
         <div class="seat north" id="seat-2"></div>
         <div class="seat right" id="seat-3"></div>
         <div id="center">
           <button id="pot-zone" aria-label="Deposita la puntata nel piatto">
             <span class="pot-stack" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span><small>Piatto</small><strong id="pot">0</strong></span>
+            <span><small>Piatto</small><strong id="pot">0</strong><span id="bet-label"></span></span>
           </button>
           <button id="felt" disabled title="Bussa sul panno per dare la parola">Bussa sul panno</button>
         </div>
@@ -42,28 +43,27 @@
         <div class="seat south" id="seat-0"></div>
         <div id="hand" aria-label="Le tue carte"></div>
         <div id="fold-zone"><button id="fold-hand" title="Solleva la mano coperta" aria-label="Prepara l’abbandono"><span class="mini-hand" aria-hidden="true"></span></button><button id="muck" title="Lascia la mano coperta qui">Abbandona</button></div>
-      </section>
-      <aside class="rail" aria-label="Puntate e azioni">
-        <section class="turn-panel"><small class="eyebrow">Al tavolo</small><h2 id="heading">Distribuzione</h2><p id="status" role="status" aria-live="polite"></p><button id="show-gesture" title="Mostra il gesto da compiere">Mostra il gesto</button></section>
         <section id="wallet" inert aria-labelledby="wallet-title">
-          <div class="title-row"><h2 id="wallet-title">Le tue fiches</h2><span id="balance"></span></div>
+          <span id="wallet-title" class="sr-only">Le tue fiches</span>
           <div class="chip-rack">
             <button data-denom="1" class="chip ivory" aria-label="Aggiungi una fiche">1</button>
             <button data-denom="5" class="chip red" aria-label="Aggiungi cinque fiches">5</button>
             <button data-denom="10" class="chip blue" aria-label="Aggiungi dieci fiches">10</button>
-            <button id="stack" title="Afferra la base della pila per l’all-in">Tutte</button>
+            <button id="stack" title="Afferra la base della pila per l’all-in">All-in</button>
           </div>
           <div class="amount-row"><button id="less" aria-label="Togli una fiche">−1</button><button id="tray" title="Trascina la puntata nel piatto o fai clic per confermare"><small>Puntata</small><strong id="draft">0</strong></button><button id="clear" aria-label="Annulla la puntata preparata">Azzera</button></div>
-          <div id="bounds"></div><button id="call">Chiama</button>
+          <button id="call">Chiama</button>
         </section>
-        <section class="journal"><div class="title-row"><h2 id="journal-title">La mano</h2><span id="ante">Ante 2</span></div>
-          <ol id="log" aria-labelledby="journal-title"></ol>
           <div id="result" hidden><div id="winners"></div><button id="details" aria-haspopup="dialog">Vedi piatti e mani</button></div>
-        </section>
-      </aside>
+      </section>
     </div>
-    <footer><span id="notice" role="status"></span><button id="retry" hidden>Riprova il salvataggio</button><span>52 carte <i>◆</i> 4 posti <i>◆</i> 1 cambio</span></footer>
+    <footer><span id="notice" role="status"></span><button id="retry" hidden>Riprova il salvataggio</button></footer>
   </main>
+  <dialog id="journal-dialog" aria-labelledby="journal-title"><button class="close" aria-label="Chiudi">×</button>
+    <p id="status"></p><p><span id="balance"></span> · <span id="bounds"></span></p>
+            <section class="journal"><div class="title-row"><h2 id="journal-title">La mano</h2><span id="ante">Ante 2</span></div>
+          <ol id="log" aria-labelledby="journal-title"></ol>
+        </section><button id="show-gesture">Mostra il gesto</button></dialog>
   <dialog id="rules"><button class="close" aria-label="Chiudi">×</button><small class="eyebrow">Il libretto del tavolo</small><h2>Poker a cinque carte</h2>
     <p>Quattro giocatori iniziano con 40 fiches. Ogni mano prevede un ante di 2, cinque carte private, un giro di puntate, un cambio e un secondo giro. Inizia il posto a sinistra del mazziere.</p>
     <h3>Sul panno</h3><p>Bussa per dare la parola. Per puntare prepara le fiches nel piattino e trascinalo sul piatto, oppure fai clic sul piattino. La cifra è il tuo impegno totale nel giro. La rotellina, il tasto −1 e Azzera correggono la scelta. Trascina la pila «Tutte» per l’all-in. Per ritirarti porta la mano coperta nella fessura «Abbandona», oppure seleziona la mano e poi la fessura.</p>

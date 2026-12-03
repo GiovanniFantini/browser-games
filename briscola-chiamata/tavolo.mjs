@@ -5,7 +5,6 @@ import { createScene } from './scena.mjs';
 
 const byId = id => document.getElementById(id);
 const names = ['Tu', 'Ada', 'Bruno', 'Clara', 'Dario'];
-const ranks = [1, 3, 10, 9, 8, 7, 6, 5, 4, 2];
 const rankName = rank => cards['denari-' + rank].label.split(' di ')[0];
 const indices = { 1:'A', 10:'R', 9:'C', 8:'F' };
 const capitalize = text => text[0].toUpperCase() + text.slice(1);
@@ -272,50 +271,26 @@ function pointControls(parent, enabled) {
     chosenTarget = minimum;
     lastTargetKey = targetKey;
   }
-  const limits = node('p','limits','Minimo ' + minimum + ' · massimo 120 punti');
   const stake = node('div','stake');
-  const label = node('label','','Totale');
-  label.htmlFor = 'target-points';
-  const field = node('input');
-  field.type = 'number';
-  field.id = 'target-points';
-  field.min = String(minimum);
-  field.max = '120';
-  field.step = '1';
-  field.value = String(chosenTarget);
-  field.disabled = !enabled;
   const chip = object('token', {type:'bid',rank:2,target:chosenTarget}, 'Offri ' + chosenTarget + ' punti', enabled);
-  function update() {
-    const value = field.valueAsNumber;
-    const valid = Number.isInteger(value) && value >= minimum && value <= 120;
-    chip.disabled = !enabled || !valid;
-    chip.textContent = valid ? String(value) : '·';
-    if (valid) {
-      chosenTarget = value;
-      bindAction(chip, {type:'bid', rank:2, target:value});
-      chip.title = 'Offri ' + value + ' punti';
-      chip.setAttribute('aria-label',chip.title);
-    }
-  }
-  field.addEventListener('input',update);
   function adjust(by) {
-    field.value = String(Math.max(minimum,Math.min(120,(field.valueAsNumber || minimum) + by)));
-    update();
+    chosenTarget = Math.min(120, Math.max(minimum, chosenTarget + by));
+    bindAction(chip, {type:'bid',rank:2,target:chosenTarget});
+    chip.textContent = chosenTarget + ' pt';
+    chip.setAttribute('aria-label','Offri ' + chosenTarget + ' punti');
+    chip.title = chip.getAttribute('aria-label');
   }
-  chip.addEventListener('wheel', event => { if (!enabled) return; event.preventDefault(); adjust(event.deltaY < 0 ? 1 : -1); }, { passive:false });
-  const changes = node('div','adjust');
-  for (const change of [1,5,10]) {
-    const unit = node('button','increment','+' + change);
+  function changeButton(change) {
+    const unit = node('button','increment',(change > 0 ? '+' : '') + change);
     unit.type = 'button';
     unit.disabled = !enabled;
-    unit.title = 'Aggiungi ' + change + ', clic destro per togliere';
     unit.addEventListener('click',() => adjust(change));
-    unit.addEventListener('contextmenu',event => { event.preventDefault(); if (enabled) adjust(-change); });
-    changes.append(unit);
+    return unit;
   }
-  update();
-  stake.append(label,field,chip);
-  parent.append(limits,stake,changes);
+  chip.addEventListener('wheel', event => { if (!enabled) return; event.preventDefault(); adjust(event.deltaY < 0 ? 1 : -1); }, { passive:false });
+  adjust(0);
+  stake.append(changeButton(-1),chip,changeButton(1),changeButton(5),changeButton(10));
+  parent.append(stake);
 }
 
 function renderPanel(canAct) {
@@ -325,13 +300,13 @@ function renderPanel(canAct) {
   byId('status').textContent = status;
   const actions = byId('actions');
   actions.replaceChildren();
-  if (displayTrick) return;
+  if (displayTrick || !canAct) return;
   const legal = canAct ? legalActions(view) : [];
   if (view.phase === 'auction') {
     if (view.bid?.rank === 2) pointControls(actions,canAct);
     else {
       const samples = node('div','samples');
-      for (const rank of ranks) {
+      for (const {rank} of legal.filter(action => action.type === 'bid')) {
         const sample = object('sample',{type:'bid',rank,target:61}, 'Chiama ' + rankName(rank), legal.some(a => a.rank === rank));
         sample.append(node('b','',indices[rank] ?? String(rank)),node('small','',rankName(rank)));
         samples.append(sample);
@@ -354,9 +329,6 @@ function renderPanel(canAct) {
     button.textContent = view.phase === 'finished' ? 'Rivincita' : view.phase === 'redeal' ? 'Ridistribuisci' : 'Mano successiva';
     button.setAttribute('aria-label',button.textContent);
     actions.append(button);
-  }
-  if (canAct && ['auction','declare','play'].includes(view.phase)) {
-    actions.append(node('p','gesture-hint', 'Trascina al centro o fai clic.'));
   }
 }
 
@@ -481,7 +453,7 @@ function stopHold() {
   accelerate(false);
 }
 function advance() {
-  if (!entered || lobby.open || !active || busy || pending || !view || document.hidden || rules.open) return;
+  if (!entered || lobby.open || !active || busy || pending || !view || document.hidden || rules.open || byId('ledger').open) return;
   if (displayTrick) {
     arm(reduced.matches ? 750 : 1500, () => {
       displayTrick = null;
@@ -681,6 +653,8 @@ document.addEventListener('keydown',event => {
   if (event.repeat && event.key === 'Enter' && event.target.closest('button[data-action]')) event.preventDefault();
   if (!lobby.open && (event.key === 'Enter' || event.key === ' ')) unlock();
 });
+byId('show-ledger').addEventListener('click',() => { clearTimer(); stopHold(); cancelGrip(false); byId('ledger').showModal(); });
+byId('ledger').addEventListener('close',advance);
 byId('book').addEventListener('click',() => { clearTimer(); stopHold(); cancelGrip(false); rules.showModal(); });
 rules.addEventListener('close',advance);
 byId('audio').addEventListener('click',() => {

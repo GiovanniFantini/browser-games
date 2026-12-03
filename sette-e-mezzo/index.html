@@ -13,7 +13,7 @@
     <header class="mast">
       <a id="exit" href="../index.html">← Raccolta</a>
       <div class="brand"><div class="brand-seal" aria-hidden="true">7½</div><div><small>Il tavolo dell’osteria</small><h1>Sette e mezzo</h1></div></div>
-      <nav aria-label="Oggetti del tavolo"><button id="book">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuova partita" aria-label="Nuova partita">↻</button></nav>
+      <nav aria-label="Oggetti del tavolo"><button id="record" aria-haspopup="dialog">Registro</button><button id="book">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuova partita" aria-label="Nuova partita">↻</button></nav>
     </header>
     <div class="layout">
       <section id="arena" aria-label="Il banco e i tre avventori">
@@ -26,13 +26,8 @@
           <button id="stand" class="stand-object" title="Tessera per stare" disabled><span aria-hidden="true">✋</span>Sto</button>
           <button id="next" hidden></button>
         </div>
-        <section id="seat-0" class="seat human" aria-label="Il tuo posto"></section>
-      </section>
-      <aside class="ledger" aria-label="Registro del banco">
-        <header class="ledger-head"><span>Osteria</span><span aria-hidden="true">✦</span><span id="ledger-round">Giro 1</span></header>
-        <section class="turn"><small id="kicker">Al banco</small><h2 id="heading">Apertura</h2><p id="status" role="status"></p><button id="demo-button" hidden>Mostra i gesti</button></section>
-        <section id="wallet">
-          <div class="line"><h2>Il borsello</h2><span id="balance"></span></div>
+        <section id="wallet" aria-label="Borsello">
+
           <div class="chips">
             <button data-denom="1" class="chip one" aria-label="Aggiungi un gettone">1</button>
             <button data-denom="2" class="chip two" aria-label="Aggiungi due gettoni">2</button>
@@ -40,13 +35,19 @@
             <button id="stack" title="Prepara la massima posta consentita">Max</button>
           </div>
           <div class="tray-line"><button id="less" aria-label="Togli un gettone">−1</button><button id="tray"><small>Posta</small><strong id="draft">0</strong></button><button id="clear">Azzera</button></div>
-          <p id="bounds"></p>
+
         </section>
-        <section class="accounts"><div class="line"><h2>Poste sul panno</h2><span id="escrow">0</span></div><div id="payments" aria-live="polite"></div></section>
-        <div id="notice" role="status"></div><button id="retry" hidden>Riprova il salvataggio</button>
-      </aside>
+        <section id="seat-0" class="seat human" aria-label="Il tuo posto"></section>
+      </section>
     </div>
+      <div id="notice" role="status"></div><button id="retry" hidden>Riprova il salvataggio</button>
   </main>
+  <dialog id="record-book" aria-label="Registro del banco"><button class="close" aria-label="Chiudi">×</button>
+        <header class="ledger-head"><span>Osteria</span><span aria-hidden="true">✦</span><span id="ledger-round">Giro 1</span></header>
+        <section class="turn"><small id="kicker">Al banco</small><h2 id="heading">Apertura</h2><p id="status" role="status"></p><button id="demo-button" hidden>Mostra i gesti</button></section>
+        <section class="accounts"><div class="line"><h2>Poste sul panno</h2><span id="escrow">0</span></div><div id="payments" aria-live="polite"></div></section>
+        <p id="balance"></p><p id="bounds"></p>
+  </dialog>
   <dialog id="rules"><button class="close" aria-label="Chiudi">×</button><small>Il libretto dell’osteria</small><h2>Sette e mezzo</h2>
     <h3>Il giro</h3><p>Tu, due avventori e il banco iniziate con 40 gettoni a testa. Punta da 1 a 5, entro il saldo e la copertura del banco. Trascina le fiches sul piattino e il piattino sul panno. Puoi anche fare clic sui tagli e poi sul piattino. La rotellina, −1 e Azzera correggono una posta preparata. Max prende la pila consentita.</p>
     <h3>Carta oppure sto</h3><p>Ognuno vede la propria prima carta. Le pescate successive sono scoperte per tutti. Trascina il mazzo sul panno per chiedere una carta oppure la tessera Sto per fermarti. Puoi anche fare clic sul mazzo o sul panno. A sette e mezzo ti fermi automaticamente. Se sballi, il banco incassa subito. Tieni premuto il tavolo durante le mosse degli altri per accelerarle.</p>

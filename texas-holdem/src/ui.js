@@ -121,9 +121,11 @@ function render() {
   renderBoard(marked); view.players.forEach(p=>renderSeat(p,marked));
   txt('#round','Mano '+view.round); txt('#blinds','Bui '+view.smallBlind+' / '+view.bigBlind);
   txt('#street',view.showdown?'Showdown':streets[view.street]);txt('#pot-value','Piatto '+view.pot);
-  const [phase,heading,status]=panel();txt('#phase',phase);txt('#heading',heading);txt('#status',status);
+  const [phase,heading,status]=panel();
+  txt('#outcome',view.phase==='play'?'':view.phase==='pay'?status:heading);txt('#phase',phase);txt('#heading',heading);txt('#status',status);
   txt('#balance',fiches(human.balance));txt('#street-label',streets[view.street]);
   txt('#audio',muted?'Suono spento':'Suono');$('#audio').setAttribute('aria-pressed',String(!muted));
+  $('#wager').hidden=!legal.raise && !(legal.call && legal.callAmount===human.balance);
   const amount=draft || legal.minRaiseTo || human.streetBet;
   txt('#draft',amount);$('#draft').disabled=!draft || !!retry;$('#clear').disabled=!draft||!!retry;
   const raiseWord=view.currentBet?'Rilancia':'Punta';
@@ -362,7 +364,7 @@ document.addEventListener('pointerup',event=>{
   } else if(el.dataset.denom && target.closest('#arena,#wager,#raise'))changeDraft(Number(el.dataset.denom),true);
   else if(el.id==='allin'&&target.closest('#arena,#wager,#raise')) {
     prepareAll();
-  } else if(el.id==='draft'&&target.closest('#pot,#raise,#board'))human('raise');
+  } else if(el.id==='draft'&&target.closest('#pot,#raise,#board'))human(view.legal.raise?'raise':'call');
   else if(['call','check','fold','next'].includes(el.id)&&target.closest('#arena'))human(el.id);
 });
 document.addEventListener('pointercancel',closeGesture);window.addEventListener('blur',closeGesture);
@@ -373,6 +375,7 @@ document.addEventListener('click',event=>{
   if(suppressClick)return;
   const button=event.target.closest('button');
   if(!button){
+    if(event.target.closest('#pot') && draft && event.detail<=1){human(view.legal.raise?'raise':'call');return;}
     const seat=event.target.closest('.seat');
     if(seat&&view.showdown){const n=Number(seat.id.slice(-1));if(view.players[n].best){chosenSeat=n;render();}}
     return;
@@ -387,8 +390,9 @@ document.addEventListener('click',event=>{
   else if(id==='draft'){if(view.legal.raise)changeDraft(-1);else{draft=0;render();}}
   else if(id==='clear'){draft=0;render();}
   else if(id==='allin')prepareAll();
-  else if(id==='demo')demo();
+  else if(id==='demo'){$('#register').close();demo();}
   else if(id==='watch'){watching=!watching;render();schedule();}
+  else if(id==='record'){clearTimeout(timer);endDemo();$('#register').showModal();}
   else if(id==='help'||id==='restart'){clearTimeout(timer);endDemo();if(id==='help')$('#rules').showModal();else openLobby();}
   else if(id==='resume'){entered=true;$('#confirm').close();schedule();}
   else if(id==='new-match')openLobby();

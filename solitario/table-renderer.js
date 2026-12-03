@@ -66,11 +66,16 @@ function createTableRenderer(gl, backdrop, scene) {
           vec2 uv = gl_FragCoord.xy / viewport;
           float light = sin(uv.x * 3.14159) * sin(uv.y * 3.14159);
           gl_FragColor = vec4(0.14, 0.24, 0.12, 0.10 * light);
-        } else if (material == 5) {
+        } else if (material == 5 || material == 8) {
           vec2 edge = abs(local - vec2(0.0, paper.y / 2.0)) - paper / 2.0 + radius;
           float distance = length(max(edge, 0.0)) + min(max(edge.x, edge.y), 0.0) - radius;
           float alpha = 1.0 - smoothstep(0.0004, 0.0011, abs(distance));
-          gl_FragColor = vec4(0.77, 0.67, 0.44, 0.62 * alpha);
+          if (material == 8) {
+            float band = 1.0 - smoothstep(0.0007, 0.0014, abs(distance + 0.0016));
+            gl_FragColor = vec4(1.0, 0.78, 0.28, 0.96 * band);
+          } else {
+            gl_FragColor = vec4(0.77, 0.67, 0.44, 0.62 * alpha);
+          }
         } else {
           vec2 point = (local - vec2(0.0, paper.y / 2.0)) / 0.013;
           float arc = abs(length(point) - 0.8);
@@ -305,7 +310,7 @@ function createTableRenderer(gl, backdrop, scene) {
       gl.uniform3f(uniforms.turn, 1, 0, 0);
     }
 
-    function render(lifted, transfer, offset, reserve, reserveMotion) {
+    function render(lifted, transfer, offset, reserve, reserveMotion, choices = []) {
       const time = transfer ? smooth(transfer.progress) : 0;
       const excluded = lifted ?? transfer?.targets;
       let poses, grip, angle, elevation, paperWidth;
@@ -377,6 +382,18 @@ function createTableRenderer(gl, backdrop, scene) {
           gl.disable(gl.BLEND);
         }
         drawCard(item === transfer?.concealed ? { ...item, faceUp: false } : item);
+      }
+      if (choices.length) {
+        gl.enable(gl.BLEND);
+        gl.depthMask(false);
+        for (const { column, foundation } of choices) {
+          const target = column !== undefined
+            ? scene.cards.findLast(item => item.column === column) ?? scene.tableauSlots[column]
+            : scene.cards.findLast(item => item.pile === 'foundation' && item.foundation === foundation) ?? scene.foundationSlots[foundation];
+          draw(shadow, 8, target.x, target.top + 0.00010, target.z);
+        }
+        gl.depthMask(true);
+        gl.disable(gl.BLEND);
       }
       if (poses) {
         gl.enable(gl.BLEND);

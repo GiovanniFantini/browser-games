@@ -16,14 +16,15 @@
     </header>
     <section id="stage" aria-label="Tavolo di Briscola">
       <canvas id="table" aria-hidden="true"></canvas>
-      <p class="seat rival">Avversario <span id="rival-count"></span><span id="rival-role"></span></p>
-      <p class="seat player">Tu <span id="player-count"></span><span id="player-role"></span></p>
+      <p class="seat rival">Avversario</p>
+      <p class="seat player" id="turn-cue">Tu</p>
       <p id="stock-count"></p>
       <p id="trump"></p>
       <p id="trick-lead" class="trick-label" hidden></p>
       <p id="trick-reply" class="trick-label" hidden></p>
       <p id="player-pile" class="pile-count" hidden></p>
       <p id="rival-pile" class="pile-count" hidden></p>
+      <div id="play-zone" aria-hidden="true"></div>
       <div id="targets" role="group" aria-label="Carte e mazzo"></div>
       <button id="book" aria-label="Apri il libretto delle regole" title="Regole">Regole</button>
       <div id="result" hidden></div>
@@ -31,7 +32,7 @@
     <footer>
       <p id="status" role="status">Apertura del tavolo…</p>
       <p id="notice"></p>
-      <button id="new-game" type="button">Nuova partita</button> <span id="level-label"></span>
+      <button id="new-game" type="button">Nuova partita</button>
     </footer>
   </main>
   <dialog id="lobby" aria-labelledby="lobby-title">
@@ -55,6 +56,12 @@
   <dialog id="rules" aria-labelledby="rules-title">
     <form method="dialog"><button aria-label="Chiudi il libretto">×</button></form>
     <h2 id="rules-title">Il duello</h2>
+    <section class="deal-notes" aria-label="Smazzata in corso">
+      <p id="level-label"></p>
+      <p>Tu <span id="player-count"></span><span id="player-role"></span></p>
+      <p>Avversario <span id="rival-count"></span><span id="rival-role"></span></p>
+      <p id="deal-summary"></p>
+    </section>
     <p>Il mazziere distribuisce tre carte a testa, iniziando dall’altro giocatore, che apre la prima presa. La carta scoperta sotto il tallone indica il seme di briscola.</p>
     <p>Trascina una carta al centro o fai clic sulla sua faccia. Se la lasci fuori dal centro, torna in mano. Puoi rispondere con qualunque carta.</p>
     <p>Quando l’avversario ha già mosso, tieni premuto al centro del panno per accelerare la presentazione. Rilascia per tornare alla velocità normale.</p>

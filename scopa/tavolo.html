@@ -55,7 +55,8 @@
         <p id="esito-partita" hidden></p>
       </div>
       <p class="status" role="status" hidden></p>
-      <div class="pannello-conteggio" hidden>
+      <p class="turno-tavolo" aria-hidden="true"></p>
+      <details class="pannello-conteggio" hidden><summary>Conto della mano</summary>
         <table class="conteggio-smazzata">
           <caption>Conteggio della smazzata</caption>
           <thead>
@@ -82,7 +83,7 @@
             <tr data-voce="totale"><th scope="row">Totale punti</th><td></td><td></td><td></td></tr>
           </tfoot>
         </table>
-      </div>
+      </details>
       <button class="mazzo-successivo" type="button" aria-label="Distribuisci la prossima smazzata"
         aria-describedby="esito-partita" hidden></button>
       <button class="campanello" type="button" aria-label="Audio" aria-pressed="false"
@@ -94,8 +95,9 @@
     </div>
     <p class="stato-salvataggio" role="status" hidden></p>
     <section class="registro" hidden aria-labelledby="titolo-registro">
-      <h2 id="titolo-registro">Carte raccolte per smazzata</h2>
-      <div class="smazzate"></div>
+      <details><summary id="titolo-registro">Registro delle smazzate</summary>
+        <div class="smazzate"></div>
+      </details>
       <a class="rivincita" href="./tavolo.html" hidden>Gioca la rivincita</a>
     </section>
     <div class="table-options" hidden>

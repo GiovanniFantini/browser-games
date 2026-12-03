@@ -147,3 +147,25 @@ dialog p{font-size:.93rem;line-height:1.45;margin:7px 0}
 #restart a { color:inherit; }
 #restart [hidden] { display:none; }
 #restart::backdrop { background:rgba(31,25,16,.91); }
+
+.show{display:block}
+.arena{min-height:min(655px,calc(100svh - 110px));grid-template-rows:auto 1fr auto auto}
+.bidding-floor{grid-template-columns:minmax(80px,170px) minmax(0,760px);justify-content:center}
+.display .figure{width:min(27%,clamp(90px,18vh,172px))}
+.auction-rail{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px clamp(12px,3vw,42px);background:linear-gradient(#493826,#30281e);border-top:2px solid #b39765}
+#buyers{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+#buyers .owner,.cashbox,#place-offer{width:auto;border:1px solid #c1a06b;border-radius:4px;padding:5px 9px;background:#f1dfb6;color:#423224}
+#buyers .owner.active{outline:2px solid #f1c96e;outline-offset:2px}
+#buyers .count,#buyers .funds{display:none}
+body[data-phase="finished"] #buyers .funds{display:inline}
+.auction-rail .purse{display:flex;align-items:center;gap:12px;flex-wrap:wrap;border:0;padding:0;background:none;color:#fff4d9;box-shadow:none}
+.auction-rail .purse .section-title{display:grid;margin:0;border:0}
+.auction-rail .purse .section-title h2{font-size:.92rem;color:inherit}
+.auction-rail .purse .section-title span,.auction-rail .adjust button{color:#f8e8c8}
+.auction-rail .adjust{margin:0;gap:6px;border:0}
+.auction-rail .purse[hidden]{display:none}
+.auction-rail .wallet{margin:0}
+#place-offer{margin:6px 0 0 8px;background:#edd39c;font-weight:700}
+.cashbox{margin-left:auto}
+#cash .album{margin-top:15px;padding:10px}
+@media(max-width:850px){.auction-rail{flex-wrap:wrap;justify-content:center}.stage-head{gap:4px}.bidding-floor{grid-template-columns: minmax(60px,.5fr) minmax(0,2fr)}}

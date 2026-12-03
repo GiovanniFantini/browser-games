@@ -140,6 +140,9 @@ function wallet(){
   const {legal,players} = view, bet = legal.bet, canPay = legal.call || bet;
   const base = players[0].roundBet;
   $('#wallet').inert = !!retry;
+  $('#wallet').hidden = !canPay;
+  set('#bet-label',draft ? 'Punta '+draft : '');
+  $('#pot-zone').title = draft ? 'Conferma la puntata preparata' : 'Piatto';
   set('#balance',players[0].balance+' fiches');
   set('#draft',draft);
   set('#bounds',canPay ? (bet?'Min '+legal.minBet+' · ':'')+'Max '+legal.maxBet+' · Totale '+draft : 'Impegno nel giro '+base);
@@ -403,6 +406,7 @@ document.addEventListener('click',e=>{
     case 'muck':if(armed){play({type:'fold',seat:0});}else{armed=true;render();set('#notice','La mano è sollevata. Conferma su Abbandona oppure riappoggiala.');}break;
     case 'exchange':exchange();break;
     case 'deck':nextHand();break;
+    case 'open-journal':openDialog('journal-dialog');break;
     case 'book':openDialog('rules');break;
     case 'details':report();break;
     case 'restart':showLobby(false);break;
@@ -411,7 +415,7 @@ document.addEventListener('click',e=>{
     case 'cancel-lobby':if(entered)$('#confirm').close();else showLobby(true);break;
     case 'restart-yes':retry=null;play({type:'restart',seat:0,difficulty:$('#confirm input:checked').value});break;
     case 'audio':muted=!muted;try{localStorage.setItem('poker-mute',muted?'1':'0');}catch{}if(!muted)wake();syncAudio();break;
-    case 'show-gesture':showGesture();break;
+    case 'show-gesture':$('#journal-dialog').close();showGesture();break;
     case 'retry':if(retry){const pending=retry;retry=null;play(pending.action,pending.revision);}break;
   }
 });

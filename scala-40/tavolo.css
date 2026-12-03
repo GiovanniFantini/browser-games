@@ -76,15 +76,32 @@ canvas[data-reordering] ~ :is(.meld-check, .opening-zone, .hand-hint, .turn-hint
   background: #211b17;
   font-size: clamp(.65rem, .9cqw, 1rem);
 }
-.match-score {
+.score-book {
   position: absolute;
+  z-index: 3;
+  text-align: right;
   top: 3.4%;
   right: 3.5%;
   margin: 0;
   color: #f8e6bf;
   font-size: clamp(.65rem, 1.04cqw, 1.2rem);
   text-shadow: 0 1px 3px #100f0a;
-  pointer-events: none;
+}
+.score-book summary {
+  display: inline-block;
+  cursor: pointer;
+  padding: .3em .7em;
+  color: #efdbad;
+  border: 1px solid #8e7853;
+  border-radius: .25em;
+  background: #232a23;
+}
+.match-score {
+  margin: .35em 0 0;
+  background: #25291f;
+  border: 1px solid #8e7853;
+  border-radius: .25em;
+  padding: .5em .8em;
 }
 .seat, .pile, .rack { transform: translate(-50%, -50%); }
 .seat { padding: .28em .62em; background: #1d211c; border: 1px solid #a68b62; border-radius: 2px; }

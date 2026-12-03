@@ -8,35 +8,50 @@
 <body>
 <main>
 <header class="mast">
-  <div class="brand"><span class="monogram" aria-hidden="true">♠</span><div><small>Sala da gioco</small><h1>Blackjack</h1></div></div>
-  <nav aria-label="Sala"><a id="exit" href="../index.html">← Raccolta</a><button id="help">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuova partita" aria-label="Nuova partita">↻</button></nav>
+  <div class="brand"><span class="monogram" aria-hidden="true">♠</span><div><h1>Blackjack</h1></div></div>
+  <nav aria-label="Sala"><a id="exit" href="../index.html">← Raccolta</a><button id="notebook" aria-haspopup="dialog">Taccuino</button><button id="help">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuova partita" aria-label="Nuova partita">↻</button></nav>
 </header>
 <div class="layout">
   <section id="arena" aria-label="Tavolo di Blackjack">
     <canvas id="scene" aria-hidden="true"></canvas>
-    <div class="rail"><span id="level"></span><span id="round"></span></div>
+    <div class="rail"><span id="round"></span><span id="heading" role="status"></span></div>
     <section class="house">
-      <div id="discards" class="apparatus"><div class="discard-rack" aria-hidden="true"></div><span>Scarti <b id="discard-count"></b></span></div>
+      <div id="discards" class="apparatus"><div class="discard-rack" aria-hidden="true"></div><span>Scarti</span></div>
       <section id="dealer" aria-label="Banco"><div class="nameplate">Banco <span id="dealer-total"></span></div><div class="fan" id="dealer-cards"></div></section>
-      <button id="shoe" class="apparatus" aria-label="Chiedi carta dal sabot"><div class="shoe-body"><img id="shoe-back" alt="" draggable="false"></div><span>Sabot <b id="shoe-count"></b></span></button>
+      <button id="shoe" class="apparatus" aria-label="Chiedi carta dal sabot"><div class="shoe-body"><img id="shoe-back" alt="" draggable="false"></div><span id="shoe-label">Sabot</span></button>
     </section>
     <div class="table-print"><span></span><div><i>Blackjack</i><small>Paga 3 a 2</small></div><span></span></div>
     <div class="guests"><section id="seat-1" class="seat"></section><section id="seat-2" class="seat"></section></div>
-    <div class="your-space"><div class="object-zone"><button id="stake-zone" class="ring">Posa la posta</button><button id="felt" class="ring" hidden>Stai</button><button id="next" class="ring" hidden></button></div><section id="seat-0" class="seat human"></section><div class="object-zone"><button id="split" class="ring secondary" hidden>Separa qui</button></div></div>
-    <div class="rail foot"><span>Il banco sta su ogni 17</span><span>Sei mazzi francesi</span></div>
+    <div class="your-space">
+      <div class="object-zone">
+        <div id="tray"><div class="chips" aria-label="Fiches da puntare"><button class="chip ivory" data-denom="2">2</button><button class="chip red" data-denom="4">4</button><button class="chip jade" data-denom="10">10</button></div>
+          <button id="draft" title="Togli 2 dalla posta" aria-label="Togli 2 dalla posta">−2</button>
+        </div>
+        <button id="stake-zone" class="ring">Posa la posta</button>
+        <button id="felt" class="ring" hidden>Stai</button>
+        <button id="next" class="ring" hidden></button>
+      </div>
+      <section id="seat-0" class="seat human"></section>
+      <div class="object-zone extras">
+        <button id="double-chip" class="chip gold" aria-label="Raddoppia la posta" hidden></button>
+        <button id="split" class="ring secondary" hidden>Dividi</button>
+      </div>
+    </div>
+    <div class="foot"><p id="notice" role="status"></p><button id="retry" hidden>Riprova il salvataggio</button></div>
   </section>
-  <aside class="ledger">
-    <div class="situation"><small id="phase">Apertura</small><h2 id="heading">La tua puntata</h2><p id="status" role="status"></p><button id="hint" hidden>Chiedi un consiglio</button><button id="explain" hidden>Rivedi la tua mossa</button><p id="advice" hidden aria-live="polite"></p><button id="demo">Mostra il gesto</button></div>
-    <section id="tray"><div class="line"><h3>Le tue fiches</h3><span id="balance"></span></div><div class="chips"><button class="chip ivory" data-denom="2">2</button><button class="chip red" data-denom="4">4</button><button class="chip jade" data-denom="10">10</button><button id="double-chip" class="chip gold" hidden></button></div><div class="line draft-line"><span>Posta preparata</span><button id="draft" title="Togli 2 dalla posta">0</button></div><p id="bounds"></p></section>
-    <section class="register"><div class="line"><h3>Registro</h3><span id="escrow"></span></div><div id="payments"></div></section>
-    <p id="notice" role="status"></p><button id="retry" hidden>Riprova il salvataggio</button>
-  </aside>
 </div>
+<dialog id="notes" aria-labelledby="notes-title">
+  <button class="close" aria-label="Chiudi">×</button><h2 id="notes-title">Taccuino</h2>
+  <div class="situation"><small id="phase"></small><p id="status"></p><button id="hint" hidden>Chiedi un consiglio</button><button id="explain" hidden>Rivedi la tua mossa</button><p id="advice" hidden aria-live="polite"></p><button id="demo">Mostra il gesto</button></div>
+  <section class="register"><div class="line"><h3>Registro</h3><span id="escrow"></span></div><div id="payments"></div></section>
+  <p><span id="level"></span></p><p id="balance"></p>
+  <p>Sabot: <span id="shoe-count"></span> carte · Scarti: <span id="discard-count"></span> carte</p><p id="bounds"></p>
+</dialog>
 </main>
 <dialog id="rules"><button class="close" aria-label="Chiudi">×</button><small>Regole di casa</small><h2>Blackjack</h2>
-<h3>Al tavolo</h3><p>Tu, Ada e Nino avete 60 fiches a testa. Giocate contro il banco per dodici mani o finché puoi coprire il minimo. Punta un numero pari da 2 a 10. Trascina le fiches sul cerchio per preparare la posta, poi tocca il cerchio per confermarla. Puoi anche scegliere i tagli con un clic. Tocca la cifra preparata per togliere 2. Tieni premuto il tavolo durante le mosse degli altri per accelerare le animazioni.</p>
+<h3>Al tavolo</h3><p>Tu, Ada e Nino avete 60 fiches a testa. Giocate contro il banco per dodici mani o finché puoi coprire il minimo. Punta un numero pari da 2 a 10. Trascina le fiches sul cerchio per preparare la posta, poi tocca il cerchio per confermarla. Puoi anche scegliere i tagli con un clic. Tocca «−2» per ridurre la posta. Tieni premuto il tavolo durante le mosse degli altri per accelerare le animazioni.</p>
 <h3>Carte e banco</h3><p>Le figure valgono 10, gli assi 1 oppure 11. Un totale morbido include un asso da 11. Il banco pesca sotto 17 e sta anche sul 17 morbido. Con un asso o un dieci scoperto controlla subito la carta coperta.</p>
-<h3>La tua mano</h3><p>Chiedi carta dal sabot o scorri lateralmente sul cerchio «Stai» per fermarti. Puoi anche toccare il cerchio. Su due carte puoi trascinare la fiche dorata sulla mano per raddoppiare la posta e ricevere una sola carta. Con due carte dello stesso rango trascinane una sul cerchio «Separa qui» per dividere la coppia. Puoi anche fare clic sul cerchio o sulla fiche dorata. Entrambi i gesti richiedono un'altra posta uguale.</p>
+<h3>La tua mano</h3><p>Chiedi carta dal sabot o scorri lateralmente sul cerchio «Stai» per fermarti. Puoi anche toccare il cerchio. Su due carte puoi trascinare la fiche dorata sulla mano per raddoppiare la posta e ricevere una sola carta. Con due carte dello stesso rango trascinane una sul cerchio «Dividi» per dividere la coppia. Puoi anche fare clic sul cerchio o sulla fiche dorata. Entrambi i gesti richiedono un'altra posta uguale.</p>
 <h3>Mani divise</h3><p>Puoi dividere una volta per posto e raddoppiare dopo la divisione. Ogni asso diviso riceve una sola carta. Un 21 dopo la divisione paga alla pari.</p>
 <h3>Vincite e ripresa</h3><p>Un naturale iniziale (asso e carta da dieci) paga 3:2. Due naturali pareggiano. Una vittoria ordinaria paga 1:1, un pareggio restituisce la posta e uno sballo la perde subito. Questa casa esclude assicurazione, resa e pagamento anticipato alla pari. I sei mazzi si rimescolano prima della nuova mano quando restano meno di 104 carte. La partita riprende dall'ultima mossa salvata.</p>
 </dialog>

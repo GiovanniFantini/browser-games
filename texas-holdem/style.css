@@ -74,3 +74,45 @@ body { background: radial-gradient(ellipse at 30% 0, #26354d, #0d1421 65%); }
 #confirm [hidden]{display:none}#confirm button{margin:.4em .4em .4em 0}#level{text-transform:capitalize}
 
 #lobby-exit { color: var(--gold); }
+
+/* Oggetti di gioco a portata del posto umano. */
+.layout { grid-template-columns: minmax(0,1fr); }
+.rail { justify-content: flex-start; gap: .4rem; }
+.community { top: 44%; }
+#pot { position: relative; }
+#pot .table-object { min-width: 0; padding: 5px 12px; }
+#seat-0 { top: 72%; }
+.player-rail {
+  position: absolute; inset: auto 0 0; min-height: 65px;
+  padding: 9px 16px; display: flex; justify-content: center; align-items: center;
+  gap: clamp(8px,2vw,32px); background: linear-gradient(0deg,#101820ee,#182532dd);
+  border-top: 1px solid #8794a05e;
+}
+#table-tools { min-height: 0; border: 0; background: none; padding: 0; flex-wrap: wrap; }
+#wager, .chips { display: flex; align-items: center; gap: 8px; }
+.chips { margin: 0; }
+.draft-line { margin-left: 6px; white-space: nowrap; border-style: solid; }
+.table-message { position: absolute; top: 8px; right: 12px; max-width: 54%; text-align: right; font-size: 13px; }
+.table-message p:not(:empty) { padding: 6px 10px; background: #101927ef; border-radius: 6px; }
+#register:not([open]) { display: none; }
+#register[open] { display: block; padding: 22px; background: #1b293b; }
+#register section { margin-block: 16px; }
+#register #bounds { margin-block: 4px; }
+@media (max-width: 700px) {
+  .player-rail { flex-wrap: wrap; gap: 7px; padding: 7px 4px; }
+  .community { top: 43%; }
+  #seat-0 { top: 69%; }
+  #table-tools { gap: 5px; }
+  .table-object { min-width: 66px; padding: 7px 9px; }
+  .table-message { max-width: 58%; font-size: 11px; }
+}
+#fold {
+  position: absolute; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);
+  display: grid; justify-items: center; gap: 5px; min-width: 62px;
+  padding: 6px 9px; border: 1px dashed #c1a68b99; border-radius: 6px;
+  background: #102139ab; color: #e8cdb5; font-size: 12px;
+}
+#fold::before { content: ''; width: 15px; height: 19px; border: 1px solid #bc9d76; border-radius: 2px; transform: rotate(9deg); box-shadow: -3px 1px #52505a; }
+#check { border-style: dashed; background: #162e3e; }
+#call::before { content: ''; display: inline-block; vertical-align: middle; margin-right: 7px; width: 12px; height: 9px; border: 2px dashed #e2c89b; border-radius: 50%; background: #915949; box-shadow: 0 2px #785241; }
+@media (max-width: 700px) { #fold { min-width: 46px; left: calc(100% + 4px); } }

@@ -99,7 +99,7 @@ function paint() {
 function cancelDrag() {
   if (drag && stage.hasPointerCapture(drag.pointer)) stage.releasePointerCapture(drag.pointer);
   drag = null;
-  stage.classList.remove('dragging');
+  stage.classList.remove('dragging', 'over-play-zone');
 }
 
 function cancelPresentation() {
@@ -205,6 +205,14 @@ function render() {
         ? (lastDraw.seat === 0 ? ' Hai pescato la briscola scoperta.' : ' L’avversario ha pescato la briscola scoperta.')
         : '');
   if (byId('status').textContent !== status) byId('status').textContent = status;
+  byId('deal-summary').textContent = status;
+  const unavailable = sceneFailed || !gl || gl.isContextLost();
+  byId('status').classList.toggle('announced', !unavailable);
+  const myTurn = !unavailable && entered && !busy && phase !== 'finita' && turn === 0;
+  const lastTrump = !state.lead && lastDraw?.card === state.briscola.carta;
+  byId('turn-cue').textContent = myTurn ? 'Tocca a te' : 'Tu';
+  if (lastTrump) byId('turn-cue').textContent += lastDraw.seat === 0
+    ? ' · Hai pescato la briscola scoperta' : ' · Briscola scoperta all’avversario';
   paint();
   clearTimeout(timer);
   if (entered && !lobby.open && !busy && active && gl && !gl.isContextLost() && !rules.open && turn === 1) {
@@ -381,6 +389,7 @@ stage.addEventListener('pointermove', event => {
   drag.moving ||= Math.hypot(event.clientX - drag.x, event.clientY - drag.y) >= 5;
   if (!drag.moving) return;
   stage.classList.add('dragging');
+  stage.classList.toggle('over-play-zone', dropArea(...pointer(event)));
   const [x, z] = pointerPlace(...pointer(event));
   drag.place = [x + drag.offset[0], .022, z + drag.offset[1]];
   paint();

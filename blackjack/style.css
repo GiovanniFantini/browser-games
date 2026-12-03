@@ -41,3 +41,35 @@ dialog{background:#252b24;border:1px solid #a68e60;color:var(--ink);border-radiu
 @media(max-width:700px){.human .hands{gap:4px}.lane-number,.hand-result{font-size:9px}.stake-token{min-width:15px;height:16px}.human .fan:not(.empty){height:70px}.shoe-body{width:63px}}
 
 #levels{margin:1rem 0;padding:.6rem 1rem;border:1px solid #a48f60;border-radius:.5rem}#levels label{display:block;padding:.45rem;cursor:pointer}#levels small{display:block;margin-left:1.55rem;font:inherit;font-size:.88rem;line-height:1.4}#levels input{accent-color:#ac8144}#advice{line-height:1.45}#confirm button[hidden],#levels[hidden]{display:none}
+
+/* Le fiches e gli oggetti di gioco stanno sul bordo del posto umano. */
+.layout {display:block}
+#arena {max-width:1450px;margin:auto;padding-inline:clamp(12px,4vw,70px)}
+#heading {text-align:right;color:var(--ink);font-size:12px}
+#tray {display:flex;align-items:center;justify-content:center;gap:8px}
+#tray .chips {margin:0;gap:5px}
+#tray .chip {width:clamp(33px,3.2vw,48px);height:clamp(33px,3.2vw,48px)}
+#draft {font:600 13px "Segoe UI",sans-serif;border:1px solid var(--line);border-radius:1em;padding:3px 8px;white-space:nowrap;touch-action:none}
+.your-space {width:min(100%,1000px);margin-inline:auto}
+.object-zone {width:25%;gap:12px}
+.human {width:50%}
+.extras {display:flex;align-items:center;justify-content:center;gap:12px}
+#double-chip {margin-bottom:18px}
+#double-chip:after {content:"Raddoppia";position:absolute;top:calc(100% + 4px);color:var(--ink);font:600 12px "Segoe UI",sans-serif}
+#shoe:enabled .shoe-body {outline:2px solid #ffe4a0;outline-offset:4px}
+#shoe {touch-action:none}
+#shoe:enabled,.ring:enabled {color:#fff3d4}
+#seat-1 .balance-tag,#seat-2 .balance-tag {display:none}
+#arena .foot {display:flex;justify-content:center;align-items:center;gap:6px}
+#arena #notice {margin:0;font-size:12px}
+#notes .situation {min-height:0}
+#notes .register {margin:18px 0;padding-top:12px;border-top:1px solid var(--line)}
+#notes .situation button {margin-right:12px}
+@media(max-width:700px){
+ .your-space {display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;gap:3px}
+ .your-space .human {width:100%;grid-column:1/-1;grid-row:1}
+ .your-space .object-zone {width:100%;gap:4px;display:flex;justify-content:center;flex-wrap:wrap}
+ .mast {flex-wrap:wrap;gap:4px}
+ .mast nav {flex-wrap:wrap}
+ #arena {grid-template-rows:24px minmax(100px,1fr) 32px minmax(98px,1fr) minmax(190px,1.3fr) 24px}
+}

@@ -180,8 +180,11 @@ function updateWallet(){
   $('#pass').disabled=!enabled;
   for(const chip of document.querySelectorAll('[data-denom]'))chip.disabled=!enabled||prepared+Number(chip.dataset.denom)>max;
   $('#minus').disabled=$('#clear').disabled=!enabled||!prepared;
-  setText('#bounds',enabled?'Min '+min+' · Max '+max+' · Totale '+prepared:'Saldo disponibile '+max);
-  setText('#hint',enabled?'Trascina le fiches sul piattino, poi il piattino sul lotto. Oppure clicca Passo.':view.phase==='auction'?'Tieni premuto il panno per accelerare gli altri compratori.':view.phase==='finished'?'Seleziona un compratore per sfogliare le sue figure.':'Apri un album per consultare le figure acquistate.');
+  const place = $('#place-offer');
+  place.hidden = !enabled || prepared < min;
+  place.textContent = 'Offri ' + prepared;
+  $('.purse').hidden = !enabled;
+
 }
 function phaseInfo(){
   const {phase,bid,leader,prizes,eliminated,lastAward}=view;
@@ -322,7 +325,7 @@ function resumeGame() {
 }
 function openAlbum(seat){
   const p=view.players[seat];
-  setText('#inspect-label','Album del compratore');
+  setText('#inspect-label','Album · '+p.balance+' gettoni');
   setText('#inspect-title',p.name+' · '+p.cards.length+' figure');
   const sheet=element('div','contact-sheet');
   sheet.dataset.album=seat;
@@ -462,6 +465,8 @@ document.addEventListener('click',async e=>{
   if(button.dataset.draw!==undefined){draw();return;}
   if(button.dataset.denom){setPrepared(prepared+Number(button.dataset.denom));return;}
   switch(button.id){
+    case 'cashbox':openDialog($('#cash'));break;
+    case 'place-offer':bid(prepared);break;
     case 'book':openDialog($('#rules'));break;
     case 'new':showSetup();break;
     case 'resume':resumeGame();break;

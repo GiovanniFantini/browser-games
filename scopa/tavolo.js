@@ -504,6 +504,7 @@
   function mostraConteggio() {
     const esito = apertura?.conteggio;
     conteggio.hidden = !esito;
+    if (!esito) conteggio.open = false;
     esitoPartita.hidden = !esito;
     mazzoSuccessivo.hidden = !esito || vincitore !== null;
     if (!mazzoSuccessivo.hidden) deckLabel.hidden = false;
@@ -656,6 +657,10 @@
 
   function showPlay() {
     playStatus.hidden = !apertura || apertura.re >= 3;
+    const turnoSulPanno = table.querySelector('.turno-tavolo');
+    turnoSulPanno.hidden = playStatus.hidden || !!apertura?.conteggio;
+    turnoSulPanno.textContent = scelta ? 'Scegli le carte da prendere'
+      : apertura?.turno === 'player' ? 'Tocca a te' : 'Gioca l’avversario';
     if (playStatus.hidden) return;
     if (mossaAvversario && !mossaAvversario.scoperta) {
       playStatus.textContent = 'L’avversario gioca una carta.';
@@ -892,6 +897,11 @@
     } else {
       if (!scelta.bersagli.delete(carta)) scelta.bersagli.add(carta);
       aggiornaScelta();
+      if (scelta.pronta) {
+        const { carta: giocata, bersagli } = scelta;
+        const origine = handLayout(apertura.mani.player).find(({ card }) => card === giocata);
+        esegui(() => gioca('player', giocata, bersagli, origine));
+      }
     }
   }
 

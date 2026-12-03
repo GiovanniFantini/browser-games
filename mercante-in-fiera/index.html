@@ -22,7 +22,7 @@
   <div class="show">
     <section class="arena" id="arena" aria-labelledby="heading">
       <canvas id="scene" aria-hidden="true"></canvas>
-      <div class="stage-head"><span class="stage-label" id="phase">Banco d’asta</span><div class="deck-label"><img id="deck-back" alt=""><span id="counter"></span></div></div>
+      <div class="stage-head"><span class="stage-label" id="phase">Banco d’asta</span><button id="cashbox" class="cashbox" aria-haspopup="dialog">Premi</button><div class="deck-label"><img id="deck-back" alt=""><span id="counter"></span></div></div>
       <div class="bidding-floor">
         <div class="merchant">
           <canvas id="portrait" width="360" height="320" aria-label="Il mercante con il martelletto" role="img"></canvas>
@@ -30,23 +30,15 @@
         </div>
         <div class="display">
           <h2 id="heading">Apertura della fiera</h2>
-          <div id="lot" role="group" aria-label="Lotto, deposita qui l’offerta"><div id="lot-cards"></div><div id="offer-sign" aria-live="polite"></div></div>
+          <div id="lot" role="group" aria-label="Lotto, deposita qui l’offerta"><div id="lot-cards"></div><div id="offer-sign" aria-live="polite"></div><button id="place-offer" hidden>Offri</button></div>
           <button id="draw" class="draw-object" hidden>Volta la carta</button>
         </div>
       </div>
       <div class="announcement" role="status" id="status"></div>
-    </section>
-    <aside class="ledger" aria-labelledby="prize-title">
-      <div class="ledger-top"><small>Cassa della fiera</small><span class="seal" aria-hidden="true">❖</span></div>
-      <div class="pot"><h2 id="prize-title">Montepremi</h2><span><b id="pot">0</b> gettoni</span></div>
-      <div id="prizes" aria-label="Carte premio"></div>
-      <h3>I compratori</h3>
-      <div id="buyers"></div>
-    </aside>
-  </div>
-  <div class="bench">
+      <div class="auction-rail">
+        <div id="buyers" aria-label="Album dei compratori"></div>
     <section class="purse" aria-labelledby="purse-title">
-      <div class="section-title"><h2 id="purse-title">Il tuo borsello</h2><span id="balance"></span></div>
+      <div class="section-title"><h2 id="purse-title">Borsello</h2><span id="balance"></span></div>
       <div id="wallet" class="wallet" inert>
         <div class="denoms" aria-label="Tagli dei gettoni">
           <button data-denom="1" class="chip one" aria-label="Aggiungi 1 gettone">1</button>
@@ -57,21 +49,25 @@
         <button id="tray" class="tray" aria-label="Offerta preparata"><span>Offerta</span><b id="draft">0</b></button>
         <button id="pass" class="pass" aria-label="Passa per questo lotto">Passo</button>
       </div>
-      <div class="adjust"><span id="bounds"></span><button id="minus" title="Togli un gettone">−1</button><button id="clear" title="Svuota l’offerta">Svuota</button></div>
-      <p class="hint" id="hint"></p>
+      <div class="adjust"><button id="minus" title="Togli un gettone">−1</button><button id="clear" title="Svuota l’offerta">Svuota</button></div>
+
     </section>
-    <section class="album" aria-labelledby="album-title">
-      <div class="section-title"><h2 id="album-title">Le tue figure</h2><span id="album-count"></span></div>
-      <div class="strip" id="gallery"></div>
+      </div>
     </section>
   </div>
   <p id="notice" role="status" aria-live="polite"></p>
   <button id="retry" hidden>Riprova il salvataggio</button>
 </main>
+<dialog id="cash" aria-labelledby="prize-title"><button class="close" aria-label="Chiudi i premi">×</button>      <div class="pot"><h2 id="prize-title">Montepremi</h2><span><b id="pot">0</b> gettoni</span></div>
+      <div id="prizes" aria-label="Carte premio"></div>
+    <section class="album" aria-labelledby="album-title">
+      <div class="section-title"><h2 id="album-title">Le tue figure</h2><span id="album-count"></span></div>
+      <div class="strip" id="gallery"></div>
+    </section></dialog>
 <dialog id="rules" aria-labelledby="rules-title">
   <button class="close" aria-label="Chiudi le regole">×</button><small>Il libretto del banco</small><h2 id="rules-title">Le regole della fiera</h2>
   <p>Tu e tre rivali iniziate con 100 gettoni ciascuno. Ognuno ne versa 10 nella cassa e riceve quattro figure. Il mercante accantona in segreto tre carte premio dal secondo mazzo.</p>
-  <h3>Prepara la tua offerta</h3><p>Trascina gettoni dal borsello al piattino Offerta o fai clic sui tagli. Per correggere, usa la rotellina sul piattino, togli un gettone o svuotalo. Per offrire tutto prendi la base della pila Tutti. Trascina l’offerta davanti al lotto per confermare. Puoi anche fare clic sul piattino per confermare.</p>
+  <h3>Prepara la tua offerta</h3><p>Trascina gettoni dal borsello al piattino Offerta o fai clic sui tagli. Per correggere, usa la rotellina sul piattino, togli un gettone o svuotalo. Per offrire tutto prendi la base della pila Tutti. Trascina l’offerta davanti al lotto per confermare. Puoi anche cliccare su Offri accanto al lotto o sul piattino per confermare.</p>
   <p>Trascina il segnaposto Passo verso il lotto o fai clic su Passo per ritirarti fino al lotto successivo. Si procede in senso orario. Ogni rilancio supera l’offerta corrente di almeno un gettone. Vince l’ultimo offerente. Se tutti passano, il mercante ripartisce le figure gratis a rotazione.</p>
   <h3>Le figure e i premi</h3><p>Terminati gli otto lotti, il mercante divide la cassa fra i tre premi. Volta il mazzo per eliminare una figura alla volta. Alla fine scopri i tre premi e ritira i gettoni delle figure che possiedi. Vince chi chiude con più gettoni, anche a pari merito.</p>
   <p>Seleziona un compratore per sfogliare tutte le sue figure, poi scegli la carta che vuoi ingrandire. Tieni premuto il panno per accelerare gli avversari. Durante l’estrazione puoi tenere premuto il mazzo per voltare più carte. Il libretto e gli album mettono il tavolo in pausa. La partita si salva dopo ogni mossa.</p>

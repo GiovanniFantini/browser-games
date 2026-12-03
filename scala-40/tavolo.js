@@ -50,6 +50,7 @@
   const seatNames = ['Sud', ...seatLabels.map(label => label.textContent)];
   const sceneTitle = document.querySelector('#scene-title');
   const matchScore = document.querySelector('.match-score');
+  const scoreBook = matchScore.closest('details');
   const rackLabel = document.querySelector('.rack');
   const scorecard = document.querySelector('.scorecard');
   const scoreTitle = document.querySelector('#score-title');
@@ -192,7 +193,7 @@
 
   function updateScorecard() {
     if (round.phase !== 'closed' || opponentAction || transfer) {
-      matchScore.hidden = false;
+      scoreBook.hidden = false;
       scorecard.hidden = true;
       return;
     }
@@ -238,7 +239,8 @@
     nextDeal.hidden = result.winner !== null;
     nextDeal.textContent = result.active.includes(0) ? 'Distribuisci' : 'Segui il finale';
     rematch.hidden = result.winner === null && result.active.includes(0);
-    matchScore.hidden = true;
+    scoreBook.open = false;
+    scoreBook.hidden = true;
     scorecard.hidden = false;
     scoreTitle.focus({ preventScroll: true });
   }
@@ -319,8 +321,10 @@
   }
 
   function updateHand(message) {
+    hint.hidden = round.seat !== 0 || round.phase === 'closed' || (!selected.size && !replacement);
+    updateOpening();
     showHandAttachments();
-    hint.textContent = handTargets.length ? 'Clicca una posizione dorata sul panno o trascinaci la carta.'
+    hint.textContent = handTargets.length ? 'Clicca il gioco o trascinaci la carta. Se ci sono più posizioni, scegli un segno dorato.'
       : replacement ? 'Seleziona le carte per riusare il jolly. Esc per annullare lo scambio.'
       : selected.size
       ? `${selected.size === 1 ? '1 carta scelta' : selected.size + ' carte scelte'}. Trascina la presa o clicca un segno dorato per inserirla.`
@@ -338,7 +342,7 @@
     const count = document.querySelector('.pile-count');
     count.textContent = round.stock.length === 1 ? '1 carta' : `${round.stock.length} carte`;
     count.hidden = false;
-    hint.hidden = round.seat !== 0 || round.phase === 'closed';
+    hint.hidden = round.seat !== 0 || round.phase === 'closed' || (!selected.size && !replacement);
     seatLabels.forEach((label, index) => {
       label.toggleAttribute('data-turn', (opponentAction || round.phase !== 'closed') && round.seat === index + 1);
       label.toggleAttribute('data-out', !round.active.includes(index + 1));
@@ -362,9 +366,9 @@
           : 'Il tallone è vuoto. Non ci sono carte da pescare.')
         : round.opened[0]
         ? 'Pesca dal tallone o usa la carta del pozzo in un gioco sul panno.'
-        : 'Per pescare, clicca il tallone o trascina la carta sul leggio.',
+        : 'Tocca a te. Pesca dal tallone.',
       discard: round.opened[0] ? 'Attacca al panno, sostituisci un jolly oppure scarta nel pozzo.'
-        : 'Prepara le combinazioni per aprire oppure scarta una carta nel pozzo.',
+        : 'Cala un gioco o scarta nel pozzo.',
       done: 'Turno concluso.' + declared,
       closed: 'Smazzata chiusa.' + declared,
     }[round.phase];
@@ -572,7 +576,7 @@
   }
 
   function updateOpening() {
-    openingZone.hidden = !canPrepareOpening();
+    openingZone.hidden = !canPrepareOpening() || (!opening.length && selected.size < 3);
     if (openingZone.hidden) return;
     const total = ScalaDeal.openingPoints(opening.map(game => game.meld));
     const minimum = ScalaDeal.openingMinimum;
@@ -830,6 +834,11 @@
   }
 
   function showHandAttachments() {
+    if (pointer?.held && pointer.card === preview?.joker && preview?.options.length && !preview.meld) {
+      handTargets = [];
+      attachmentTargets.replaceChildren();
+      return;
+    }
     const selection = pointer?.held ?? selected;
     const id = selection.size === 1 ? selection.values().next().value : null;
     const card = replacement ? (id === replacement.joker.id && replacement.joker)
@@ -872,11 +881,22 @@
     attachmentTargets.replaceChildren(...handTargets.map(target => target.marker));
   }
 
-  const attachmentAt = point => handTargets.find(target => inside(point, target.area))
-    ?? handTargets.find(target => target.type === 'replace' && insideElement(point, target.marker.firstChild));
+  function targetOnMeld(point, targets, includeLabels = false) {
+    if (!targets.length) return undefined;
+    const marked = targets.find(target => inside(point, target.area)) ||
+      (includeLabels && targets.find(target => target.type === 'replace' &&
+        insideElement(point, target.marker.firstChild)));
+    if (marked) return marked;
+    const meld = meldAt(point);
+    if (meld < 0) return undefined;
+    const moves = targets.filter(target => target.meld === meld);
+    return moves.length === 1 ? moves[0] : undefined;
+  }
 
-  function overMeld(point) {
-    return round.melds.some((meld, index) => {
+  const attachmentAt = point => targetOnMeld(point, handTargets, true);
+
+  function meldAt(point) {
+    return round.melds.findIndex((meld, index) => {
       const first = meldCardArea(index, 0);
       const last = meldCardArea(index, meld.cards.length - 1);
       return inside(point, { ...first, w: last.x + last.w - first.x });
@@ -931,7 +951,7 @@
   }
 
   function collectTo(point, from = discardCardArea) {
-    const move = collectionTargets().find(target => inside(point, target.area));
+    const move = targetOnMeld(point, collectionTargets());
     const card = round.discard.at(-1);
     if (move && ScalaDeal.collect(round, card.id, move)) {
       confirmed(card, face(card), from, meldCardArea(move.meld, move.index), 'meld',
@@ -948,7 +968,7 @@
     if (issue) return updateTurn('Puoi raccogliere solo all’inizio del turno.');
     if (!collectionTargets().length) return updateTurn('Sul panno non c’è un gioco compatibile con lo scarto.');
     pendingCollection = round.discard.at(-1).id;
-    updateTurn('Clicca un’estremità evidenziata per usare la carta. Clicca di nuovo il pozzo o premi Esc per annullare.');
+    updateTurn('Clicca il gioco per raccogliere. Se ci sono più posizioni, scegli un segno dorato.');
     redraw();
   }
 
@@ -1034,7 +1054,7 @@
   }
 
   function setCursor(point) {
-    const target = pendingCollection && collectionTargets().some(move => inside(point, move.area));
+    const target = pendingCollection && targetOnMeld(point, collectionTargets());
     const attachment = attachmentAt(point);
     for (const { marker } of handTargets) marker.toggleAttribute('data-active', marker === attachment?.marker);
     const pile = inside(point, stockArea) || inside(point, discardArea);
@@ -1069,7 +1089,7 @@
       const slot = slotAt(point);
       const card = slot < 0 ? cardAt(point) : undefined;
       const pile = inside(point, stockArea) ? 'stock' : inside(point, discardArea) ? 'discard' : null;
-      const target = pendingCollection && collectionTargets().find(move => inside(point, move.area));
+      const target = pendingCollection && targetOnMeld(point, collectionTargets());
       const attachment = attachmentAt(point);
       const check = inMeldCheck(point);
       const onOpening = inOpeningZone(point);
@@ -1168,7 +1188,8 @@
         redraw();
       } else if (pendingCollection) {
         pendingCollection = undefined;
-        if (!moved && target && inside(point, target.area)) collectTo(point);
+        const end = targetOnMeld(point, collectionTargets());
+        if (!moved && target && end && end.meld === target.meld && end.index === target.index) collectTo(point);
         else updateTurn('Raccolta annullata.');
         redraw();
       } else if (insert && (held?.size === 1 || (!moved && attachment === insert))) {
@@ -1211,7 +1232,7 @@
         }
         updateHand(selected.size ? hintSelection() : 'Selezione annullata.');
       } else {
-        if (held?.size === 1 && overMeld(point)) {
+        if (held?.size === 1 && meldAt(point) >= 0) {
           updateTurn(round.phase !== 'discard' ? 'Puoi attaccare dopo la pesca e prima dello scarto.'
             : !round.opened[0] ? 'Puoi attaccare dopo aver aperto.'
               : hand.length <= ScalaDeal.openingReserve(round) ? 'Conserva le carte necessarie per lo scarto.'

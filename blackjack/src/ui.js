@@ -64,7 +64,7 @@ function handDetails(hand, divided, index, available) {
     info.append(make('strong','hand-total',total));
     if (result && result !== total) info.append(make('span','hand-result',result));
   } else if (!hand.stake) {
-    info.append(make('span','waiting',available?'In attesa':'Fuori dal giro'));
+    info.append(make('span','waiting',available?'':'Fuori dal giro'));
   }
   if (hand.stake) {
     const stake = make('span','stake');
@@ -98,7 +98,7 @@ function renderSeat(seat) {
   el.replaceChildren(header,hands);
 }
 function helpText() {
-  if (legal('bet')) return ['La tua puntata',draft ? 'Hai preparato '+draft+' fiches. Tocca il cerchio per puntarle o la cifra nel vassoio per togliere 2.' : 'Scegli una fiche o trascinala sul cerchio. Puoi puntare da 2 a '+view.legal.maxBet+'.'];
+  if (legal('bet')) return ['La tua puntata',draft ? 'Hai preparato '+draft+' fiches. Tocca il cerchio per puntarle o «−2» per ridurre la posta.' : 'Scegli una fiche o trascinala sul cerchio. Puoi puntare da 2 a '+view.legal.maxBet+'.'];
   if (view.phase === 'play' && view.turn === 0) {
     const extras = [];
     if (legal('double')) extras.push('Porta la fiche dorata sulla mano per raddoppiare.');
@@ -124,18 +124,18 @@ function render() {
   set('#dealer-total',bank.cards.length ? (bank.natural?'Naturale':bank.total+(bank.soft?' morbido':'')) : '');
   set('#round','Mano '+view.round+' / 12'); set('#discard-count',view.discardCount);
   $('.discard-rack').classList.toggle('full',view.discardCount>0);
-  set('#shoe-count',view.shoeCount); $('#shoe').disabled = !legal('hit');
-  set('#balance',fiches(view.players[0].balance)); set('#escrow','Sul panno '+view.escrow);
+  set('#shoe-label',legal('hit')?'Chiedi carta':'Sabot'); set('#shoe-count',view.shoeCount); $('#shoe').disabled = !legal('hit');
+  set('#balance',view.players.map((player,i)=>(i===0?'Tu':player.name)+' '+fiches(player.balance)).join(' · ')); set('#escrow','Sul panno '+view.escrow);
   const [heading,status] = helpText(); set('#heading',heading); set('#status',status); set('#phase',phases[view.phase]);
   set('#audio',muted?'Suono spento':'Suono'); $('#audio').setAttribute('aria-pressed',String(!muted));
-  set('#draft',draft); $('#draft').disabled = !draft || !!retry;
+  $('#tray').hidden = !legal('bet'); $('#draft').hidden = !draft; $('#draft').dataset.amount = draft; $('#draft').disabled = !draft || !!retry;
   $('#stake-zone').disabled = !!retry;
   $('#stake-zone').hidden = !legal('bet'); $('#stake-zone').setAttribute('aria-disabled',String(!!retry || draft < view.legal.minBet));
-  set('#stake-zone',draft ? 'Punta '+draft : 'Posa la posta');
+  set('#stake-zone',draft ? 'Punta '+draft : 'Scegli una fiche');
   $('#felt').hidden = !legal('stand'); $('#split').hidden = !legal('split');
   $('#double-chip').hidden = !legal('double');
   const stake = view.players[0].hands[view.activeHand]?.stake;
-  set('#double-chip','+'+(stake||0)); $('#double-chip').title = 'Raddoppia con una seconda posta di '+stake;
+  set('#double-chip','+'+(stake||0)); $('#double-chip').setAttribute('aria-label','Raddoppia la posta con '+stake+' fiches'); $('#double-chip').title = 'Raddoppia con una seconda posta di '+stake;
   $('#next').hidden = view.phase!=='finished' && !legal('next'); set('#next',view.phase==='finished'?'Rivincita':view.phase==='pay'?'Regola la posta':'Altra mano');
   $('#demo').hidden = !legal('bet')&&!legal('stand');
   $$('[data-denom]').forEach(chip => {
@@ -307,7 +307,8 @@ document.addEventListener('click',e=>{
     if (e.detail<2 || !repeatable.has(actions[id])) human(actions[id]);
   }
   else if (id==='draft' && !busy && !retry) {draft=Math.max(0,draft-2);render();}
-  else if (id==='demo') demo();
+  else if (id==='demo') { $('#notes').close(); demo(); }
+  else if (id==='notebook') {clearTimeout(timer);endDemo();$('#notes').showModal();}
   else if (id==='help') {clearTimeout(timer);endDemo();$('#rules').showModal();}
   else if(id==='restart' || id==='new-match') openLobby(false);
   else if(id==='resume'){refresh();if(table.saved){entered=true;$('#confirm').close();schedule();}}
@@ -325,6 +326,7 @@ function reconcileSession() {
   if (!table.saved) {
     entered=false;
     if ($('#rules').open) $('#rules').close();
+    if ($('#notes').open) $('#notes').close();
     openLobby(false);
   } else if ($('#confirm').open) {
     openLobby(!entered);

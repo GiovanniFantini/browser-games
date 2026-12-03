@@ -50,3 +50,25 @@ main{width:min(97%,1730px);margin:auto}button,a{font:inherit;color:inherit}butto
 #level-menu label{display:block;padding:.45em;cursor:pointer}
 #level-menu small{display:block;margin-left:2em;font-size:.85em}
 #lobby-exit{color:inherit} #confirm [hidden]{display:none}
+
+.layout { display:block; }
+#arena { width:100%;height:100%;min-height:440px; }
+#wallet {
+ position:absolute;bottom:15%;left:12%;width:clamp(125px,16%,205px);
+ padding:12px 15px;border:1px solid #ad8c52;border-radius:20px;
+ background:linear-gradient(140deg,#4b3927,#2e241b);color:#f3dfb2;
+ box-shadow:inset 0 0 0 3px #604d35,0 4px 8px #18120e80;
+}
+#wallet .chips { display:flex;align-items:center;justify-content:space-between;margin:0;gap:4px; }
+#wallet .tray-line { margin:9px 0 0; }
+#record-book .ledger-head { padding-right:40px; }
+#record-book .turn, #record-book .accounts { margin:12px 0; }
+#record-book #demo-button { border:1px solid #957a51;border-radius:4px;padding:.45em .7em; }
+#arena .seat-meta:empty,#arena .score:empty { display:none; }
+@media(max-width:690px) {
+ .layout {height:clamp(520px,77vh,660px);}
+ #wallet {left:4%;bottom:10%;width:122px;padding:8px;}
+ #wallet .chips { flex-wrap:wrap;justify-content:center; }
+ #wallet button {font-size:.72rem;}
+ body[data-phase="bet"] .seat.human {left:42%;right:12%;}
+}
