@@ -24,12 +24,17 @@ a { color: #3a5549; text-underline-offset: .24em; }
 .masthead a:last-child { justify-self: end; text-align: right; }
 h1 { color: #294d3f; letter-spacing: -.05em; margin: 0; font: normal clamp(2.3rem, 5vw, 3.5rem)/1 Georgia, serif; }
 main { max-width: 1500px; margin: auto; padding: 12px clamp(8px, 2.3vw, 34px) 16px; }
+.zona-tavolo {
+  position: relative;
+  container-type: inline-size;
+  margin: 0 auto;
+  width: min(100%, max(700px, calc((100svh - 144px) * 1200 / 610)));
+}
 .table {
   position: relative;
   isolation: isolate;
   container-type: inline-size;
-  margin: 0 auto;
-  width: min(100%, max(700px, calc((100svh - 144px) * 1200 / 610)));
+  margin: 0;
   aspect-ratio: 1200 / 610;
   overflow: hidden;
   border: 1px solid #bdac92;
@@ -196,13 +201,13 @@ main { max-width: 1500px; margin: auto; padding: 12px clamp(8px, 2.3vw, 34px) 16
 }
 .pile { color: #fff9e9; padding: 2px .5em; border-radius: 4px; background: #294738; }
 .pile[data-position="right"] { translate: -100% -50%; }
-.table:has(.pannello-conteggio:not([hidden])) .pile {
+.zona-tavolo:has(> .pannello-conteggio:not([hidden])) .pile {
   width: max-content;
   max-width: 100px;
   white-space: normal;
   text-align: center;
 }
-.table:has(.pannello-conteggio:not([hidden])) .pile[data-position="right"] {
+.zona-tavolo:has(> .pannello-conteggio:not([hidden])) .pile[data-position="right"] {
   translate: -100% 3.8em;
   text-align: right;
 }
@@ -301,4 +306,28 @@ select {
     top: 4%; left: auto; right: 17%; transform: none;
     width: min(52%, 540px); max-height: 92%; overflow: auto; pointer-events: auto;
   }
+}
+
+@container (max-width: 700px) {
+  .segnapunti {
+    position: static;
+    margin-top: .5rem;
+    grid-template-columns: 1fr auto auto;
+    align-items: baseline;
+  }
+  .segnapunti span:first-child { grid-column: auto; }
+  #esito-partita { max-width: none; }
+  .pannello-conteggio, .pannello-conteggio[open] {
+    position: static;
+    width: 100%;
+    max-height: none;
+    margin-top: .5rem;
+    overflow: visible;
+    transform: none;
+  }
+  .conteggio-smazzata th, .conteggio-smazzata td {
+    padding-inline: .3em;
+    overflow-wrap: anywhere;
+  }
+  .carte-primiera { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 78px; }
 }

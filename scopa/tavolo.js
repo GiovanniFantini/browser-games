@@ -9,12 +9,12 @@
     dettaglio.setAttribute('aria-expanded', String(dettaglio.getAttribute('aria-expanded') !== 'true'));
   });
   const playStatus = document.querySelector('.play-status');
-  const esitoPartita = table.querySelector('#esito-partita');
-  const segnapunti = table.querySelector('.segnapunti');
+  const esitoPartita = document.querySelector('#esito-partita');
+  const segnapunti = document.querySelector('.segnapunti');
   const totaleTu = segnapunti.querySelector('[data-totale="player"]');
   const totaleAvversario = segnapunti.querySelector('[data-totale="opponent"]');
   const mazzoSuccessivo = table.querySelector('.mazzo-successivo');
-  const conteggio = table.querySelector('.pannello-conteggio');
+  const conteggio = document.querySelector('.pannello-conteggio');
   const registro = document.querySelector('.registro');
   const elencoSmazzate = registro.querySelector('.smazzate');
   const rivincita = registro.querySelector('.rivincita');

@@ -41,21 +41,27 @@
     </form>
   </dialog>
   <main>
-    <figure class="table" aria-label="Tavolo di Scopa visto dal posto del giocatore" aria-describedby="layout-description">
-      <canvas id="table" aria-hidden="true"></canvas>
-      <span class="seat" data-position="opponent">Avversario</span>
-      <span class="seat" data-position="player">Tu</span>
-      <span class="pile" data-position="left">Prese tue</span>
-      <span class="pile" data-position="right">Prese avversario</span>
-      <span class="pile" data-position="deck" hidden>Mazzo</span>
+    <div class="zona-tavolo">
+      <figure class="table" aria-label="Tavolo di Scopa visto dal posto del giocatore" aria-describedby="layout-description">
+        <canvas id="table" aria-hidden="true"></canvas>
+        <span class="seat" data-position="opponent">Avversario</span>
+        <span class="seat" data-position="player">Tu</span>
+        <span class="pile" data-position="left">Prese tue</span>
+        <span class="pile" data-position="right">Prese avversario</span>
+        <span class="pile" data-position="deck" hidden>Mazzo</span>
+        <p class="status" role="status" hidden></p>
+        <p class="turno-tavolo" aria-hidden="true"></p>
+        <button class="mazzo-successivo" type="button" aria-label="Distribuisci la prossima smazzata"
+          aria-describedby="esito-partita" hidden></button>
+        <button class="campanello" type="button" aria-label="Audio" aria-pressed="false"
+          title="Silenzia audio" hidden><span aria-hidden="true"></span></button>
+      </figure>
       <div class="segnapunti" role="status" hidden>
         <span>Partita a 11 · <span id="livello-attivo">Media</span></span>
         <span>Tu <b data-totale="player">0</b></span>
         <span>Avversario <b data-totale="opponent">0</b></span>
         <p id="esito-partita" hidden></p>
       </div>
-      <p class="status" role="status" hidden></p>
-      <p class="turno-tavolo" aria-hidden="true"></p>
       <details class="pannello-conteggio" hidden><summary>Conto della mano</summary>
         <table class="conteggio-smazzata">
           <caption>Conteggio della smazzata</caption>
@@ -84,11 +90,7 @@
           </tfoot>
         </table>
       </details>
-      <button class="mazzo-successivo" type="button" aria-label="Distribuisci la prossima smazzata"
-        aria-describedby="esito-partita" hidden></button>
-      <button class="campanello" type="button" aria-label="Audio" aria-pressed="false"
-        title="Silenzia audio" hidden><span aria-hidden="true"></span></button>
-    </figure>
+    </div>
     <button id="mostra-dettaglio" type="button" aria-controls="dettaglio-giocata" aria-expanded="false" hidden>Dettaglio della giocata</button>
     <div id="dettaglio-giocata" class="table-status">
       <p class="deal-status" role="status" hidden></p>
