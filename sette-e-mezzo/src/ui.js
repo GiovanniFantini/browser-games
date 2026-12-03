@@ -2,7 +2,8 @@ import { openTable, chooseNpcAction } from './table.js';
 import { cardName, cardImage, backImage, mountScene } from './art.js';
 
 const $ = selector => document.querySelector(selector);
-const table = openTable();
+const table = openTable({lobby:true});
+let entered=false;
 let view = table.view();
 let scene = mountScene($('#scene'));
 let draft = 0, timer = 0, hold = 0;
@@ -115,7 +116,7 @@ function render() {
   document.body.dataset.turn=turn??'';
   document.body.dataset.revision=view.revision;
   set('#round','Giro '+round+' / 8');set('#ledger-round','Giro '+round);set('#phase',phaseNames[phase]);
-  set('#kicker','Banco di '+view.players[bank].name);
+  set('#kicker','Banco di '+view.players[bank].name+' · Difficoltà '+view.difficulty);
   set('#escrow',view.escrow);
   $('#bank-tray').dataset.bank = bank;
   for(let seat=0;seat<4;seat++)renderSeat(seat);
@@ -177,7 +178,7 @@ function animateAction(old,action){
   }else if(action.type==='hit')animateToken(shoe,$('#seat-'+action.seat+' .fan'),card(null));
   if(pay){const winner=pay.delta>0?pay.seat:view.bank;animateToken($('#bank-tray'),$('#seat-'+winner+' .seat-head'),node('span','coin',pay.delta>0?pay.stake+pay.delta:pay.stake));}
 }
-function canSchedule(){return !closed&&!document.hidden&&!document.querySelector('dialog[open]')&&!retry;}
+function canSchedule(){return entered&&!closed&&!document.hidden&&!document.querySelector('dialog[open]')&&!retry;}
 function schedule(){
   clearTimeout(timer);
   if(!canSchedule()||view.turn===null||view.turn===0||!['bet','play','bank'].includes(view.phase))return;
@@ -222,16 +223,18 @@ async function play(action,revision=view.revision){
   if(writing){schedule();return;}
   writing=true;const old=view;let res;
   try{
-    const commit=()=>action.type==='restart'?table.restart(revision):table.act(action,revision);
+    const commit=()=>action.type==='restart'?table.restart(revision,action.difficulty):table.act(action,revision);
     res=navigator.locks?await navigator.locks.request('sette-mezzo-table-write',commit):commit();
   }catch(error){res={ok:false,view:table.view(),reason:'storage',message:error.message};}
   finally{writing=false;}
   view=res.view;
   if(!res.ok){
+    if(action.type==='restart'){openLobby(res.reason==='stale' && table.saved);set('#lobby-notice',res.message);render();return;}
     if(res.reason==='stale')reset();
     else if(res.reason==='storage')retry={action,revision};
     set('#notice',res.message);render();return;
   }
+  if(action.type==='restart')entered=true;
   stopDemo();draft=0;
   if(action.type==='restart'||old.round!==view.round)reset();
   set('#notice','');sound(view.payments.length>old.payments.length?'pay':action.type);
@@ -244,8 +247,23 @@ function bid(amount,revision=view.revision){
   if(amount<view.legal.minBet||amount>view.legal.maxBet){set('#notice','Prepara da '+view.legal.minBet+' a '+view.legal.maxBet+' gettoni.');return;}
   play({type:'bet',seat:0,amount},revision);
 }
+function openLobby(resume){
+  cancelDrag();stopDemo();clearTimeout(timer);
+  $('#saved-menu').hidden=!resume;
+  $('#level-menu').hidden=resume;
+  $('#cancel-start').hidden=!table.saved;
+  $('#replace-warning').hidden=!table.saved;
+  $('#saved-level').textContent='Partita salvata · Difficoltà '+view.difficulty;
+  document.querySelector('input[name=difficulty][value="'+view.difficulty+'"]').checked=true;
+  set('#lobby-notice','');
+  if(!$('#confirm').open)$('#confirm').showModal();
+}
+function cancelStart(){
+  if(entered && table.saved){$('#confirm').close();render();}
+  else openLobby(table.saved);
+}
 function openDialog(id){cancelDrag();stopDemo();clearTimeout(timer);$('#'+id).showModal();}
-function next(){if(view.phase==='finished')openDialog('confirm');else if(view.legal.next)play({type:'next',seat:0});}
+function next(){if(view.phase==='finished')openLobby(false);else if(view.legal.next)play({type:'next',seat:0});}
 function gesture(button){
   if(!button||button.disabled)return null;
   if(button.dataset.denom)return {kind:'chip',amount:draft+Number(button.dataset.denom),to:'#tray,#felt'};
@@ -302,8 +320,10 @@ document.addEventListener('click',e=>{
     case 'clear':setDraft(0);break;
     case 'next':next();break;
     case 'book':openDialog('rules');break;
-    case 'restart':openDialog('confirm');break;
-    case 'restart-yes':$('#confirm').close();play({type:'restart',seat:0});break;
+    case 'restart':case 'replace':openLobby(false);break;
+    case 'cancel-start':cancelStart();break;
+    case 'resume':entered=true;$('#confirm').close();render();break;
+    case 'restart-yes':play({type:'restart',seat:0,difficulty:document.querySelector('input[name=difficulty]:checked').value});break;
     case 'audio':muted=!muted;try{localStorage.setItem('sette-mezzo.mute',muted?'1':'0');}catch{}if(!muted)wake();syncAudio();break;
     case 'demo-button':showDemo();break;
     case 'retry':if(retry){const pending=retry;retry=null;play(pending.action,pending.revision);}break;
@@ -316,13 +336,13 @@ document.addEventListener('keydown',e=>{
 document.querySelectorAll('dialog').forEach(d=>{
   d.addEventListener('close',schedule);
   d.addEventListener('click',e=>{
-    if(e.target!==d)return;const b=d.getBoundingClientRect();
+    if(d.id==='confirm'||e.target!==d)return;const b=d.getBoundingClientRect();
     if(e.clientX<b.left||e.clientX>b.right||e.clientY<b.top||e.clientY>b.bottom)d.close();
   });
 });
 function refresh(){
   const res=table.refresh();
-  if(res.changed){reset();view=res.view;set('#notice',res.notice||'Tavolo aggiornato dall’altra scheda.');render();}
+  if(res.changed){const wasLobby=$('#confirm').open;reset();view=res.view;if(!table.saved)entered=false;if(wasLobby||!entered)openLobby(table.saved);set('#notice',res.notice||'Tavolo aggiornato dall’altra scheda.');render();}
   else if(res.notice)set('#notice',res.notice);
 }
 window.addEventListener('storage',e=>{if(e.key===null||e.key.includes('sette-e-mezzo'))refresh();});
@@ -332,4 +352,14 @@ window.addEventListener('pagehide',()=>{
   audio?.close().catch(()=>{});audio=null;
 });
 window.addEventListener('pageshow',()=>{if(closed){closed=false;scene=mountScene($('#scene'));refresh();render();}});
-$('#deck-image').src=backImage();syncAudio();render();refresh();
+$('#lobby-exit').href=document.querySelector('header a').href;
+// Repeated native dismissals may produce a non-cancelable cancel event.
+$('#confirm').addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  event.stopPropagation();
+  const dialog = event.currentTarget;
+  if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+});
+$('#confirm').addEventListener('cancel',e=>{e.preventDefault();cancelStart();});
+$('#deck-image').src=backImage();syncAudio();render();refresh();openLobby(table.saved);

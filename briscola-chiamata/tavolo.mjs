@@ -12,6 +12,8 @@ const capitalize = text => text[0].toUpperCase() + text.slice(1);
 const signed = value => value > 0 ? '+' + value : String(value);
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const rules = byId('rules');
+const lobby = byId('lobby');
+let entered = false, lobbyState, requestedLobby = null;
 const drop = byId('drop-zone');
 const canvas = byId('table');
 const seatNodes = [];
@@ -349,7 +351,7 @@ function renderPanel(canAct) {
     actions.append(choices);
   } else if (legal.some(action => action.type === 'next')) {
     const button = object('new-deal',{type:'next'},'Distribuisci',true);
-    button.textContent = view.phase === 'finished' ? 'Nuova sessione' : view.phase === 'redeal' ? 'Ridistribuisci' : 'Mano successiva';
+    button.textContent = view.phase === 'finished' ? 'Rivincita' : view.phase === 'redeal' ? 'Ridistribuisci' : 'Mano successiva';
     button.setAttribute('aria-label',button.textContent);
     actions.append(button);
   }
@@ -438,6 +440,7 @@ function render(newCard) {
   stage.dataset.turn = String(view.turn);
   const canAct = view.turn === 0 && !busy && !displayTrick;
   byId('hand-number').textContent = 'Mano ' + view.handNumber + ' di 5';
+  byId('level-label').textContent = capitalize(table.difficulty);
   byId('folio').textContent = String(view.handNumber).padStart(2,'0') + ' / 05';
   renderSeats(newCard);
   renderCenter(newCard);
@@ -478,7 +481,7 @@ function stopHold() {
   accelerate(false);
 }
 function advance() {
-  if (!active || busy || pending || !view || document.hidden || rules.open) return;
+  if (!entered || lobby.open || !active || busy || pending || !view || document.hidden || rules.open) return;
   if (displayTrick) {
     arm(reduced.matches ? 750 : 1500, () => {
       displayTrick = null;
@@ -487,7 +490,7 @@ function advance() {
     });
   } else if (view.turn !== 0 && ['auction','declare','play'].includes(view.phase)) {
     const expected = stateRef, seat = view.turn;
-    const decision = choose(viewFor(expected,seat));
+    const decision = choose(viewFor(expected,seat),table.difficulty);
     arm(reduced.matches ? 125 : 840, () => { void commit(seat,decision,expected); });
   }
 }
@@ -496,6 +499,17 @@ function sameDeal(a,b) {
 }
 function synchronize() {
   if (!table || !active || busy) return;
+  if (!table.saved && (entered || (lobby.open && lobbyState !== table.state))) {
+    entered = false;
+    requestedLobby = null;
+    showLobby(false);
+  } else if (requestedLobby !== null) {
+    const resume = requestedLobby;
+    requestedLobby = null;
+    showLobby(resume);
+  } else if (lobby.open && !byId('saved-game').hidden && lobbyState !== table.state) {
+    showLobby(true);
+  }
   let newest;
   if (stateRef !== table.state) {
     clearTimer();
@@ -521,7 +535,8 @@ function synchronize() {
   advance();
 }
 async function commit(seat,action,expected) {
-  if (busy || !active || stateRef !== expected || !action || table.state !== expected) return;
+  if (busy || lobby.open || !entered || !active || stateRef !== expected || !action || table.state !== expected) return;
+  if (expected.phase === 'finished' && action.type === 'next') { showLobby(false); return; }
   busy = true;
   clearTimer();
   actionMessage = '';
@@ -602,6 +617,7 @@ function repeatedDealGesture(event) {
     && Math.hypot(event.clientX - dealGesture.x,event.clientY - dealGesture.y) <= 10;
 }
 document.addEventListener('pointerdown',event => {
+  if (lobby.open) return;
   unlock();
   if (!event.isPrimary || event.button !== 0 || !active) return;
   const source = event.target.closest('button[data-action]');
@@ -663,7 +679,7 @@ document.addEventListener('click', event => {
 document.addEventListener('keydown',event => {
   if (event.key === 'Escape' && grip) { cancelGrip(true); event.preventDefault(); }
   if (event.repeat && event.key === 'Enter' && event.target.closest('button[data-action]')) event.preventDefault();
-  if (event.key === 'Enter' || event.key === ' ') unlock();
+  if (!lobby.open && (event.key === 'Enter' || event.key === ' ')) unlock();
 });
 byId('book').addEventListener('click',() => { clearTimer(); stopHold(); cancelGrip(false); rules.showModal(); });
 rules.addEventListener('close',advance);
@@ -699,9 +715,62 @@ addEventListener('pageshow',event => {
   sceneMessage = '';
   void refresh();
 });
+
+function showLobby(resume) {
+  if (busy) { requestedLobby = resume; return; }
+  clearTimer();
+  stopHold();
+  cancelGrip(false);
+  lobbyState = table.state;
+  byId('lobby-notice').textContent = table.message;
+  const choosing = !resume || !table.saved;
+  byId('saved-game').hidden = choosing;
+  byId('levels').hidden = !choosing;
+  byId('replace-note').hidden = !table.saved;
+  byId('cancel-start').hidden = !entered && !table.saved;
+  byId('saved-level').textContent = 'Partita salvata · ' + capitalize(table.difficulty);
+  byId('levels').elements.difficulty.value = table.difficulty;
+  if (!lobby.open) lobby.showModal();
+}
+function enterTable() {
+  entered = true;
+  lobby.close();
+  synchronize();
+}
+byId('new-session').onclick = () => showLobby(false);
+byId('replace').onclick = () => showLobby(false);
+byId('resume').onclick = enterTable;
+byId('cancel-start').onclick = () => entered ? enterTable() : showLobby(true);
+// Repeated native dismissals may produce a non-cancelable cancel event.
+lobby.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  event.stopPropagation();
+  const dialog = event.currentTarget;
+  if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+});
+lobby.addEventListener('cancel', e => { if (!entered) e.preventDefault(); });
+lobby.addEventListener('close',advance);
+byId('levels').onsubmit = async e => {
+  e.preventDefault();
+  const button = byId('levels').querySelector('[type=submit]');
+  if (button.disabled) return;
+  button.disabled = true;
+  try {
+    if (await table.restart(byId('levels').elements.difficulty.value,lobbyState)) enterTable();
+    else {
+      showLobby(true);
+      byId('lobby-notice').textContent = 'Partita aggiornata. Controlla la sessione prima di continuare.';
+    }
+  } catch {
+    byId('lobby-notice').textContent = 'Impossibile iniziare la partita. Riprova.';
+  } finally { button.disabled = false; }
+};
+
 updateAudio();
 try {
-  table = await openTable(synchronize);
+  table = await openTable(synchronize, { lobby:true });
+  showLobby(true);
   synchronize();
 } catch (error) {
   byId('status').textContent = 'Impossibile aprire il tavolo. Ricarica la pagina per riprovare.';

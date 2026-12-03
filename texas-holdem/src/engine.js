@@ -46,6 +46,7 @@ function startRound(state) {
   state.currentBet = state.lastRaise = state.bigBlind;
   state.deck = shuffle(state);
   state.board = [];
+  state.bettingLine = [];
   state.burns = [];
   state.payments = [];
   state.pots = [];
@@ -178,6 +179,7 @@ export function act(state, input) {
     return next;
   }
   const player = next.players[seat];
+  next.bettingLine.push({ seat, type, street: state.street, amount: type === 'raise' ? input.amount : legal.callAmount });
   if (type === 'fold') player.folded = true;
   if (type === 'call') contribute(next, player, legal.callAmount);
   if (type === 'raise') {
@@ -197,7 +199,7 @@ export function viewFor(state, seat = 0) {
     currentBet, lastRaise, pot, showdown } = state;
   return structuredClone({
     phase, street, turn, round, dealer, smallBlindSeat, bigBlindSeat, smallBlind, bigBlind,
-    currentBet, lastRaise, pot, showdown, board: state.board, pots: phase === 'play' ? potLayers(state.players) : state.pots,
+    bettingLine: state.bettingLine, currentBet, lastRaise, pot, showdown, board: state.board, pots: phase === 'play' ? potLayers(state.players) : state.pots,
     payments: state.payments, winners: state.winners, revision: state.history.length,
     legal: legalFor(state, seat),
     players: state.players.map(p => ({

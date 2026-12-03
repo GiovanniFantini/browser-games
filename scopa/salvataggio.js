@@ -21,6 +21,8 @@ function creaSalvataggioScopa(catalogo) {
       new Set(scope[posto]).size === scope[posto].length &&
       scope[posto].every(carta => raccolte[posto].includes(carta)));
     if (![1, 2].includes(dati?.versione) || !posti.includes(dati.mazziere) || !Array.isArray(dati.storia)) return null;
+    if (dati.livello === undefined) dati.livello = 'media';
+    if (!['facile', 'media', 'difficile'].includes(dati.livello)) return null;
     if (dati.versione === 1) dati.generatore = migraStatoMazzo(testo);
     const generatore = dati.generatore;
     if (generatore?.versione !== 1 || !Number.isInteger(generatore.stato) ||
@@ -104,11 +106,11 @@ function creaSalvataggioScopa(catalogo) {
         return { avviso: 'Il browser non consente di riprendere la partita da questa pagina.' };
       }
     },
-    salva(mazziere, apertura, storia, generatore) {
+    salva(mazziere, apertura, storia, generatore, livello = 'media') {
       try {
         if (!uguali(copie(), osservato)) return 'conflitto';
         const stato = apertura && { ...apertura, conteggio: Boolean(apertura.conteggio) };
-        const testo = JSON.stringify({ versione: 2, mazziere, apertura: stato, storia, generatore },
+        const testo = JSON.stringify({ versione: 2, livello, mazziere, apertura: stato, storia, generatore },
           (_, valore) => catalogo.get(valore?.id) === valore && valore ? valore.id : valore);
         if (testo !== osservato[0]) {
           localStorage.setItem(chiave, testo);

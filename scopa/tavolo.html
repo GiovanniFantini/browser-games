@@ -23,8 +23,23 @@
   <header class="masthead">
     <a href="../index.html">← Raccolta</a>
     <h1>Scopa</h1>
+    <button id="nuova-partita" hidden>Nuova partita</button>
     <a href="./index.html">Libretto delle regole</a>
   </header>
+  <dialog id="scelta-partita" aria-labelledby="titolo-scelta">
+    <h2 id="titolo-scelta">Scopa</h2>
+    <p id="partita-salvata"></p>
+    <button id="riprendi" type="button">Riprendi</button>
+    <button id="cambia-partita" type="button">Nuova partita</button>
+    <form id="configura-partita">
+      <fieldset><legend>Scegli la difficoltà</legend>
+        <label><input type="radio" name="livello" value="facile"> Facile <small>Cerca la presa migliore adesso.</small></label>
+        <label><input type="radio" name="livello" value="media" checked> Media <small>Conta le carte uscite e protegge i punti contesi.</small></label>
+        <label><input type="radio" name="livello" value="difficile"> Difficile <small>Prevede la risposta e prepara il finale.</small></label>
+      </fieldset>
+      <button type="submit">Inizia partita</button>
+    </form>
+  </dialog>
   <main>
     <figure class="table" aria-label="Tavolo di Scopa visto dal posto del giocatore" aria-describedby="layout-description">
       <canvas id="table" aria-hidden="true"></canvas>
@@ -34,7 +49,7 @@
       <span class="pile" data-position="right">Prese avversario</span>
       <span class="pile" data-position="deck" hidden>Mazzo</span>
       <div class="segnapunti" role="status" hidden>
-        <span>Partita a 11</span>
+        <span>Partita a 11 · <span id="livello-attivo">Media</span></span>
         <span>Tu <b data-totale="player">0</b></span>
         <span>Avversario <b data-totale="opponent">0</b></span>
         <p id="esito-partita" hidden></p>

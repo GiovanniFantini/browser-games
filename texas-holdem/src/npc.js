@@ -1,4 +1,5 @@
 import { bestFive } from './evaluate.js';
+import { potLayers } from './pots.js';
 
 const profiles = [
   // Soglie di ingresso e rilancio, frequenza di bluff, frazione di piatto.
@@ -69,20 +70,25 @@ function positionBonus(view, seat) {
   return (earlier / (acting.length - 1) - 0.5) * 0.14;
 }
 
-export function chooseNpcAction(view) {
+function thresholdAction(view) {
   const seat = view.turn;
   const player = view.players[seat];
   const { legal, bigBlind, pot, currentBet, board, npcRoll = 0.5 } = view;
   const profile = profiles[seat] ?? profiles[0];
   const call = legal.callAmount;
   const stackInBlinds = (player.balance + player.streetBet) / bigBlind;
-  const potOdds = call / Math.max(1, pot + call);
+  const opponents = view.players.filter(other => other.seat !== seat && !other.folded);
+  const ceiling = player.contribution + call;
+  const eligible = view.difficulty === 'media'
+    ? view.players.reduce((total, other) => total + Math.min(other.contribution, ceiling), 0)
+    : pot;
+  const potOdds = call / Math.max(1, eligible + call);
   const stackPressure = call / Math.max(1, player.balance);
-  const quality = (board.length ? postflopStrength(player.cards, board) : preflopStrength(player.cards))
+  const quality = (view.difficulty === 'media' ? (2 - opponents.length) * 0.045 : 0) + (board.length ? postflopStrength(player.cards, board) : preflopStrength(player.cards))
     + positionBonus(view, seat) + (npcRoll - 0.5) * 0.08;
   const price = (potOdds - 0.2) * 0.48 + stackPressure * 0.12;
   const shortStack = stackInBlinds <= 4;
-  const bluff = legal.check && board.length !== 5 && stackInBlinds > 6 && npcRoll < profile.bluff;
+  const bluff = legal.check && board.length !== 5 && stackInBlinds > 6 && npcRoll < profile.bluff && (view.difficulty !== 'media' || opponents.some(other => !other.allIn));
   if (legal.raise && (quality >= profile.raise + price - (shortStack ? 0.10 : 0) || bluff)) {
     const increment = Math.max(bigBlind, Math.round((pot + call) * profile.size));
     const target = shortStack ? legal.maxRaiseTo : Math.max(currentBet, player.streetBet + call) + increment;
@@ -93,4 +99,134 @@ export function chooseNpcAction(view) {
   if (legal.call && (quality >= profile.enter + price || !legal.fold)) return { type: 'call', seat };
   if (legal.fold) return { type: 'fold', seat };
   throw new Error('Nessuna mossa disponibile per la CPU.');
+}
+
+function easyAction(view) {
+  const { turn: seat, board, legal, players, bigBlind } = view;
+  const player = players[seat], profile = profiles[seat];
+  const strength = board.length ? postflopStrength(player.cards, board) : preflopStrength(player.cards);
+  const pressure = legal.callAmount / Math.max(bigBlind, player.balance);
+  if (legal.raise && strength > Math.max(0.73, profile.raise) + 0.08)
+    return { type: 'raise', seat, amount: legal.minRaiseTo };
+  if (legal.check) return { type: 'check', seat };
+  if (legal.call && (strength >= profile.enter * 0.85 + pressure * 0.1 || !legal.fold)) return { type: 'call', seat };
+  return { type: 'fold', seat };
+}
+
+// Rank seven cards directly during simulations. The showdown still uses bestFive,
+// which also returns the five physical cards for display.
+export function simulationScore(cards) {
+  const count = Array(15).fill(0), suits = [0,0,0,0], masks = [0,0,0,0];
+  let all = 0;
+  for (const card of cards) {
+    const r = rank(card), s = suit(card);
+    count[r]++; suits[s]++; masks[s] |= 1 << r; all |= 1 << r;
+  }
+  function straight(mask) {
+    if (mask & (1 << 14)) mask |= 2;
+    const runs = mask & (mask << 1) & (mask << 2) & (mask << 3) & (mask << 4);
+    return runs ? 31 - Math.clz32(runs) : 0;
+  }
+  const flush = suits.findIndex(n => n >= 5);
+  const flushStraight = flush >= 0 ? straight(masks[flush]) : 0;
+  const groups = [[],[],[],[],[]], ranks = [];
+  for (let r=14;r>=2;r--) if (count[r]) { groups[count[r]].push(r); ranks.push(r); }
+  const [ , , pairs, trips, quads] = groups;
+  const encode = (cat, values) => {
+    let n=cat;
+    for(let i=0;i<5;i++) n=n*15+(values[i]||0);
+    return n;
+  };
+  if (flushStraight) return encode(8,[flushStraight]);
+  if (quads.length) return encode(7,[quads[0],ranks.find(r=>r!==quads[0])]);
+  if (trips.length && (trips.length>1 || pairs.length)) return encode(6,[trips[0],Math.max(trips[1]||0,pairs[0]||0)]);
+  if (flush>=0) return encode(5,ranks.filter(r=>masks[flush] & (1<<r)));
+  if (straight(all)) return encode(4,[straight(all)]);
+  if (trips.length) return encode(3,[trips[0],...ranks.filter(r=>r!==trips[0]).slice(0,2)]);
+  if (pairs.length>=2) return encode(2,[...pairs.slice(0,2),ranks.find(r=>r!==pairs[0]&&r!==pairs[1])]);
+  if (pairs.length) return encode(1,[pairs[0],...ranks.filter(r=>r!==pairs[0]).slice(0,3)]);
+  return encode(0,ranks);
+}
+
+function hardAction(view) {
+  const { turn: seat, players, board, legal, bigBlind, currentBet, npcRoll = 0.5 } = view;
+  const hero = players[seat], profile = profiles[seat];
+  const rivals = players.filter(p => p.seat !== seat && !p.folded);
+  const bettors = rivals.filter(p => !p.allIn);
+  // Complete only legal calls up to the hero's price, including pending opponents.
+  const projected = players.map(p => ({ ...p, contribution: p.contribution +
+    (p.folded ? 0 : Math.min(p.balance, Math.max(0,currentBet - p.streetBet))) }));
+  const pots = potLayers(projected).filter(p => p.eligible.includes(seat));
+  const available = pots.reduce((sum,p)=>sum+p.amount,0);
+  const visible = new Set([...board,...hero.cards]);
+  const unknown = Array.from({length:52},(_,i)=>i).filter(i=>!visible.has(i));
+  let randomState = (npcRoll * 4294967296) >>> 0;
+  function random() {
+    randomState = (Math.imul(randomState,1664525)+1013904223)>>>0;
+    return randomState / 4294967296;
+  }
+  // Stronger public betting lines bias the sampled range toward plausible pairs.
+  // No card from the actual deck, burns or opponents' hands reaches this function.
+  const lines = rivals.map(p => {
+    const moves = (view.bettingLine || []).filter(m=>m.seat===p.seat);
+    return { seat:p.seat, raises:moves.filter(m=>m.type==='raise').length,
+      calls:moves.filter(m=>m.type==='call').length };
+  });
+  const shares = pots.map(()=>0);
+  const samples = 64;
+  let showdownShare = 0;
+  for(let trial=0;trial<samples;trial++){
+    const deck = unknown.slice();
+    function draw(){ const i=Math.floor(random()*deck.length), card=deck[i];deck[i]=deck.at(-1);deck.pop();return card; }
+    const hands=[];
+    for(const line of lines){
+      let pair=[draw(),draw()];
+      if(line.raises || line.calls>1) {
+        const alternatives = Math.min(3,line.raises || 1);
+        for(let i=0;i<alternatives;i++){
+          const other=[draw(),draw()];
+          const score = cards=>preflopStrength(cards) + (board.length && cards.some(c=>board.some(b=>rank(c)===rank(b))) ? 0.35 : 0);
+          const keepOther=score(other)>score(pair);
+          deck.push(...(keepOther?pair:other));
+          if(keepOther) pair=other;
+        }
+      }
+      hands[line.seat]=pair;
+    }
+    const runout=board.slice();
+    while(runout.length<5)runout.push(draw());
+    const own=simulationScore([...runout,...hero.cards]),scores=[];
+    for(const rival of rivals)scores[rival.seat]=simulationScore([...runout,...hands[rival.seat]]);
+    function share(seats) {
+      let tied=1;
+      for(const other of seats){if(other===seat)continue;if(scores[other]>own)return 0;if(scores[other]===own)tied++;}
+      return 1/tied;
+    }
+    for(let i=0;i<pots.length;i++)shares[i]+=share(pots[i].eligible);
+    showdownShare+=share(bettors.map(p=>p.seat));
+  }
+  const payout = pots.reduce((n,p,i)=>n+p.amount*shares[i]/samples,0);
+  const marginal = showdownShare/samples;
+  const odds = payout-legal.callAmount;
+  const short = hero.balance/bigBlind < 8;
+  const value = marginal > Math.max(1/(bettors.length+1)+0.09,0.52+(profile.raise-0.7)*0.45);
+  const bluff = bettors.length===1 && rivals.length===1 && legal.check && !short &&
+    npcRoll < profile.bluff * (positionBonus(view,seat)>0 ? 1 : 0.45);
+  if (legal.raise && bettors.length && (value && odds>=0 || bluff)) {
+    const effective = Math.max(...bettors.map(p=>p.balance+p.streetBet));
+    const base=hero.streetBet+legal.callAmount;
+    const size = short&&value ? hero.balance+hero.streetBet : base+Math.max(bigBlind,Math.round(available*profile.size));
+    const amount=Math.max(legal.minRaiseTo,Math.min(legal.maxRaiseTo,effective,size));
+    return {type:'raise',seat,amount};
+  }
+  if(legal.check)return {type:'check',seat};
+  const margin = (0.03 + (profile.enter-0.38)*0.15 - positionBonus(view,seat)*0.24) * available;
+  if(legal.call && (odds>=margin || !legal.fold))return {type:'call',seat};
+  return {type:'fold',seat};
+}
+
+export function chooseNpcAction(view) {
+  if(view.difficulty==='facile')return easyAction(view);
+  if(view.difficulty==='difficile')return hardAction(view);
+  return thresholdAction(view);
 }

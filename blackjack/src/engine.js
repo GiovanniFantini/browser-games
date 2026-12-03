@@ -223,9 +223,17 @@ export function viewFor(state, seat = 0) {
   const { revealed, balance, name } = state.dealer;
   const cards = state.dealer.cards.map((card, i) => i === 1 && !revealed ? null : card);
   const bank = scoreHand(cards.filter(card => card !== null));
+  // Every discarded hand was shown when the previous round ended.
+  const unseenByValue = [0,24,24,24,24,24,24,24,24,24,96];
+  for (const id of [...state.discard, ...cards, ...state.players.flatMap(p => p.hands.flatMap(h => h.cards))]) {
+    if (id !== null) {
+      const rank = id % 13 + 2;
+      unseenByValue[rank === 14 ? 1 : Math.min(rank, 10)]--;
+    }
+  }
   return {
     phase: state.phase, turn: state.turn, activeHand: state.activeHand, revision: state.history.length,
-    round: state.round, legal: legalFor(state, seat), escrow: state.escrow,
+    difficulty: state.difficulty ?? 'media', unseenByValue, round: state.round, legal: legalFor(state, seat), escrow: state.escrow,
     players: state.players.map(player => ({
       name: player.name, balance: player.balance,
       hands: player.hands.map(hand => ({

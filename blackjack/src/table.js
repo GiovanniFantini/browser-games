@@ -39,8 +39,8 @@ function tableError(code, message) {
 function decode(text) {
   if (typeof text !== 'string' || text.length > MAX_SAVE_LENGTH) return null;
   try {
-    const { version, revision, seed, history, npcRngState } = JSON.parse(text);
-    if ((version !== 1 && version !== VERSION) ||
+    const { version, revision, seed, history, npcRngState, difficulty = 'media' } = JSON.parse(text);
+    if (!['facile','media','difficile'].includes(difficulty) || (version !== 1 && version !== VERSION) ||
         !Number.isSafeInteger(revision) || !isUint32(seed) ||
         !Array.isArray(history) || history.length > MAX_ACTIONS || revision < history.length ||
         (version === VERSION && !isUint32(npcRngState))) return null;
@@ -48,7 +48,7 @@ function decode(text) {
     return {
       version,
       revision,
-      state: history.reduce(act, newGame(seed)),
+      state: { ...history.reduce(act, newGame(seed)), difficulty },
       // Valore stabile per le partite prive di un flusso NPC salvato.
       npcRngState: version === 1 ? LEGACY_NPC_STATE : npcRngState
     };
@@ -57,7 +57,8 @@ function decode(text) {
   }
 }
 
-export function openTable() {
+export function openTable({ lobby = false } = {}) {
+  let hasSaved = false;
   let state;
   let npcRngState;
   let revision = 0;
@@ -101,6 +102,7 @@ export function openTable() {
     primaryValid = Boolean(saved);
     notice = '';
     const canRecover = recovered && (saved || recovered.revision >= revision);
+    hasSaved = Boolean(canRecover);
     if (canRecover) {
       ({ state, revision, npcRngState } = recovered);
       if (!saved) notice = 'Partita ripresa dalla copia di riserva.';
@@ -175,7 +177,7 @@ export function openTable() {
     }
     const text = JSON.stringify({
       version: VERSION, revision: nextRevision, seed: next.seed, history: next.history,
-      npcRngState: nextNpcRngState
+      difficulty: next.difficulty ?? 'media', npcRngState: nextNpcRngState
     });
     if (next.history.length > MAX_ACTIONS || text.length > MAX_SAVE_LENGTH) {
       throw tableError('storage', 'Il salvataggio supera il limite della sessione.');
@@ -184,7 +186,7 @@ export function openTable() {
       try {
         globalThis.localStorage.setItem(SAVE_KEY, text);
       } catch {
-        if (!newFromBrokenCopies) throw tableError('storage', 'Impossibile salvare la partita.');
+        if (!newFromBrokenCopies && !(lobby && !hasSaved && observed?.every(copy => copy === null))) throw tableError('storage', 'Impossibile salvare la partita.');
         volatile = true;
       }
     }
@@ -199,6 +201,7 @@ export function openTable() {
         // La copia principale contiene già tutta la mossa confermata.
       }
     }
+    hasSaved = true;
     state = next;
     npcRngState = nextNpcRngState;
     revision = nextRevision;
@@ -228,7 +231,7 @@ export function openTable() {
   }
 
   refresh();
-  if (observed?.every(copy => copy === null)) {
+  if (!lobby && observed?.every(copy => copy === null)) {
     try {
       commit(state, npcRngState, revision, 0);
     } catch (error) {
@@ -238,13 +241,16 @@ export function openTable() {
   }
 
   return {
+    get saved() { return hasSaved; },
     get notice() { return notice; },
     view,
     npcView,
     act: (action, expectedRevision) => report(() => perform(action, expectedRevision)),
-    restart: expectedRevision => report(() => {
+    restart: (expectedRevision, difficulty = state.difficulty ?? 'media') => report(() => {
+      if (!['facile','media','difficile'].includes(difficulty)) throw tableError('invalid', 'Difficoltà sconosciuta.');
       checkCurrent(expectedRevision);
-      return commit(newGame(freshSeed()), freshSeed(), expectedRevision);
+      const next = hasSaved || !lobby ? newGame(freshSeed()) : state;
+      return commit({ ...next, difficulty }, hasSaved || !lobby ? freshSeed() : npcRngState, expectedRevision, hasSaved || !lobby ? 1 : 0);
     }),
     refresh
   };

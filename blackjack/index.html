@@ -9,12 +9,12 @@
 <main>
 <header class="mast">
   <div class="brand"><span class="monogram" aria-hidden="true">♠</span><div><small>Sala da gioco</small><h1>Blackjack</h1></div></div>
-  <nav aria-label="Sala"><a id="exit" href="../index.html">← Raccolta</a><button id="help">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuova sessione" aria-label="Nuova sessione">↻</button></nav>
+  <nav aria-label="Sala"><a id="exit" href="../index.html">← Raccolta</a><button id="help">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuova partita" aria-label="Nuova partita">↻</button></nav>
 </header>
 <div class="layout">
   <section id="arena" aria-label="Tavolo di Blackjack">
     <canvas id="scene" aria-hidden="true"></canvas>
-    <div class="rail"><span>Sala da gioco</span><span id="round"></span></div>
+    <div class="rail"><span id="level"></span><span id="round"></span></div>
     <section class="house">
       <div id="discards" class="apparatus"><div class="discard-rack" aria-hidden="true"></div><span>Scarti <b id="discard-count"></b></span></div>
       <section id="dealer" aria-label="Banco"><div class="nameplate">Banco <span id="dealer-total"></span></div><div class="fan" id="dealer-cards"></div></section>
@@ -26,7 +26,7 @@
     <div class="rail foot"><span>Il banco sta su ogni 17</span><span>Sei mazzi francesi</span></div>
   </section>
   <aside class="ledger">
-    <div class="situation"><small id="phase">Apertura</small><h2 id="heading">La tua puntata</h2><p id="status" role="status"></p><button id="demo">Mostra il gesto</button></div>
+    <div class="situation"><small id="phase">Apertura</small><h2 id="heading">La tua puntata</h2><p id="status" role="status"></p><button id="hint" hidden>Chiedi un consiglio</button><button id="explain" hidden>Rivedi la tua mossa</button><p id="advice" hidden aria-live="polite"></p><button id="demo">Mostra il gesto</button></div>
     <section id="tray"><div class="line"><h3>Le tue fiches</h3><span id="balance"></span></div><div class="chips"><button class="chip ivory" data-denom="2">2</button><button class="chip red" data-denom="4">4</button><button class="chip jade" data-denom="10">10</button><button id="double-chip" class="chip gold" hidden></button></div><div class="line draft-line"><span>Posta preparata</span><button id="draft" title="Togli 2 dalla posta">0</button></div><p id="bounds"></p></section>
     <section class="register"><div class="line"><h3>Registro</h3><span id="escrow"></span></div><div id="payments"></div></section>
     <p id="notice" role="status"></p><button id="retry" hidden>Riprova il salvataggio</button>
@@ -40,6 +40,12 @@
 <h3>Mani divise</h3><p>Puoi dividere una volta per posto e raddoppiare dopo la divisione. Ogni asso diviso riceve una sola carta. Un 21 dopo la divisione paga alla pari.</p>
 <h3>Vincite e ripresa</h3><p>Un naturale iniziale (asso e carta da dieci) paga 3:2. Due naturali pareggiano. Una vittoria ordinaria paga 1:1, un pareggio restituisce la posta e uno sballo la perde subito. Questa casa esclude assicurazione, resa e pagamento anticipato alla pari. I sei mazzi si rimescolano prima della nuova mano quando restano meno di 104 carte. La partita riprende dall'ultima mossa salvata.</p>
 </dialog>
-<dialog id="confirm"><button class="close" aria-label="Annulla">×</button><small>Sala da gioco</small><h2>Ricominciare?</h2><p>La sessione attuale sarà sostituita da una nuova con 60 fiches per giocatore.</p><button class="close inline">Continua a giocare</button><button id="restart-yes">Nuova sessione</button></dialog>
+<dialog id="confirm" aria-labelledby="lobby-title"><h2 id="lobby-title">Blackjack</h2>
+<p id="saved-level"></p><button id="resume">Riprendi</button> <button id="new-match">Nuova partita</button>
+<fieldset id="levels"><legend>Difficoltà</legend>
+<label><input name="difficulty" type="radio" value="facile"> Facile <small>Gli avventori seguono il totale. Puoi chiedere un consiglio prima di giocare.</small></label>
+<label><input name="difficulty" type="radio" value="media" checked> Media <small>Gli avventori usano la strategia di base. Puoi rivedere la tua mossa dopo averla giocata.</small></label>
+<label><input name="difficulty" type="radio" value="difficile"> Difficile <small>Gli avventori tengono il conto delle carte viste. Giochi senza consigli tattici.</small></label>
+</fieldset><p id="replace-warning">Iniziando sostituirai la partita salvata.</p><p id="lobby-error" role="status"></p><button id="restart-yes">Inizia partita</button> <button id="cancel-lobby" class="inline">Annulla</button></dialog>
 <div id="ghost" hidden aria-hidden="true"></div><script type="module" src="src/ui.js"></script>
 </body></html>

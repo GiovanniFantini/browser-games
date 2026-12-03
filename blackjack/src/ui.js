@@ -1,9 +1,11 @@
+import { advice } from './npc.js';
 import { openTable, chooseNpcAction } from './table.js';
 import { cardImage, cardName, backImage, mountScene } from './art.js';
 
 const $ = selector => document.querySelector(selector);
 const $$ = selector => [...document.querySelectorAll(selector)];
-const table = openTable();
+const table = openTable({lobby:true});
+let entered = false, explanation = '';
 let view = table.view();
 let scene = mountScene($('#scene'));
 let draft = 0, timer, busy = false, paused = false, retry, gesture, skipClick = false;
@@ -110,6 +112,10 @@ function helpText() {
   return [view.players[view.turn]?.name ?? 'Il banco',view.phase === 'bet' ? 'Prepara la sua posta.' : 'Decide sulla propria mano.'];
 }
 function render() {
+  set('#level','Difficoltà '+view.difficulty);
+  $('#hint').hidden = !(view.difficulty === 'facile' && view.turn===0 && view.phase==='play');
+  $('#explain').hidden = !(view.difficulty === 'media' && explanation);
+
   view.players.forEach((_,i)=>renderSeat(i));
   const bank = view.dealer;
   const dealerFan = cards(bank.cards); dealerFan.id = 'dealer-cards';
@@ -130,7 +136,7 @@ function render() {
   $('#double-chip').hidden = !legal('double');
   const stake = view.players[0].hands[view.activeHand]?.stake;
   set('#double-chip','+'+(stake||0)); $('#double-chip').title = 'Raddoppia con una seconda posta di '+stake;
-  $('#next').hidden = !legal('next'); set('#next',view.phase==='pay'?'Regola la posta':'Altra mano');
+  $('#next').hidden = view.phase!=='finished' && !legal('next'); set('#next',view.phase==='finished'?'Rivincita':view.phase==='pay'?'Regola la posta':'Altra mano');
   $('#demo').hidden = !legal('bet')&&!legal('stand');
   $$('[data-denom]').forEach(chip => {
     chip.disabled = !!retry || !legal('bet') || draft+Number(chip.dataset.denom)>view.legal.maxBet;
@@ -189,7 +195,7 @@ function animation(old,prev,action) {
 }
 function schedule() {
   clearTimeout(timer);
-  if (paused || retry || busy || document.hidden || $('dialog[open]') || view.turn===null || view.turn===0) return;
+  if (!entered || paused || retry || busy || document.hidden || $('dialog[open]') || view.turn===null || view.turn===0) return;
   const rev=view.revision;
   timer=setTimeout(()=>{
     if (rev!==view.revision || paused || $('dialog[open]')) return;
@@ -201,18 +207,23 @@ async function play(action,revision=view.revision) {
   if (busy || retry || paused) return;
   busy=true; clearTimeout(timer); endDemo();
   const old=view, prev=snapshot();
-  const commit=()=>action.type==='restart'?table.restart(revision):table.act(action,revision);
+  const commit=()=>action.type==='restart'?table.restart(revision,action.difficulty):table.act(action,revision);
   let result;
   try { result=navigator.locks ? await navigator.locks.request('blackjack-table-write',commit) : commit(); }
   catch(error) {result={ok:false,view:table.view(),reason:'storage',message:error.message};}
   finally {busy=false;}
   view=result.view;
   if (!result.ok) {
+    if (action.type==='restart'){set('#lobby-error',result.message);return;}
     if (result.reason==='storage') retry={action,revision};
     if (result.reason==='stale') draft=0;
     set('#notice',result.message || 'Mossa non disponibile.');render();schedule();return;
   }
+  if(action.seat===0 || action.type==='restart' || old.round!==view.round) $('#advice').hidden=true;
+  if(action.type==='restart' || old.round!==view.round) explanation='';
+  if(old.difficulty==='media' && action.seat===0 && old.phase==='play') explanation=advice(old,action.type);
   if (action.type==='restart') {
+    entered=true;$('#confirm').close();
     scene?.dispose();scene=mountScene($('#scene'));
     transit.forEach(animation=>animation.cancel());
   }
@@ -230,7 +241,7 @@ function guarded(type) {
 }
 function syncRepeatGuard() {
   for (const [type,selector] of repeatable) {
-    $(selector).disabled=!!retry || !legal(type) || guarded(type);
+    $(selector).disabled=!!retry || (!legal(type) && !(type==='next' && view.phase==='finished')) || guarded(type);
   }
 }
 function human(type) { if (!guarded(type) && legal(type) && (type !== 'bet' || draft>=view.legal.minBet)) play({type,seat:0,...(type==='bet'?{amount:draft}:{})}); }
@@ -288,13 +299,20 @@ document.addEventListener('click',e=>{
   if (!el || el.disabled) return;
   const id=el.id;
   if (el.dataset.denom) add(Number(el.dataset.denom));
+  else if (id==='hint' || id==='explain') {
+    $('#advice').hidden=false;set('#advice',id==='hint'?advice(view):explanation);
+  }
+  else if(id==='next' && view.phase==='finished') openLobby(false);
   else if (actions[id]) {
     if (e.detail<2 || !repeatable.has(actions[id])) human(actions[id]);
   }
   else if (id==='draft' && !busy && !retry) {draft=Math.max(0,draft-2);render();}
   else if (id==='demo') demo();
-  else if (id==='help' || id==='restart') {clearTimeout(timer);endDemo();$(id==='help'?'#rules':'#confirm').showModal();}
-  else if (id==='restart-yes') {$('#confirm').close();play({type:'restart'});}
+  else if (id==='help') {clearTimeout(timer);endDemo();$('#rules').showModal();}
+  else if(id==='restart' || id==='new-match') openLobby(false);
+  else if(id==='resume'){entered=true;$('#confirm').close();schedule();}
+  else if(id==='cancel-lobby'){if(entered)$('#confirm').close();else openLobby(true);}
+  else if (id==='restart-yes') play({type:'restart', difficulty:$('#levels input:checked').value});
   else if (el.classList.contains('close')) el.closest('dialog').close();
   else if (id==='retry' && retry) {const pending=retry;retry=null;play(pending.action,pending.revision);}
   else if (id==='audio') {muted=!muted;try{localStorage.setItem('blackjack-muted',muted?'1':'0');}catch{}render();}
@@ -303,7 +321,7 @@ $$('dialog').forEach(dialog=>dialog.addEventListener('close',schedule));
 function refresh() {
   if (paused || busy) return;
   const result=table.refresh();
-  if (result.changed) {view=result.view;draft=0;retry=null;closeGesture();endDemo();render();}
+  if (result.changed) {view=result.view;explanation='';$('#advice').hidden=true;if($('#confirm').open)openLobby(!entered && table.saved);draft=0;retry=null;closeGesture();endDemo();render();}
   if (result.notice || result.changed) set('#notice',result.notice || 'Tavolo aggiornato dall’altra scheda.');
   schedule();
 }
@@ -314,4 +332,24 @@ window.addEventListener('resize',fitCards);
 window.addEventListener('pagehide',()=>{paused=true;clearTimeout(timer);endDemo();closeGesture();scene?.dispose();scene=null;audio?.close().catch(()=>{});audio=null;});
 window.addEventListener('pageshow',()=>{paused=false;scene??=mountScene($('#scene'));refresh();});
 $('#shoe-back').src=backImage();
-set('#notice',table.refresh().notice||'');render();schedule();
+function openLobby(resume) {
+  clearTimeout(timer);endDemo();const saved=table.saved, choose=!(resume && saved);
+  $('#levels').hidden=$('#restart-yes').hidden=!choose;
+  $('#resume').hidden=$('#new-match').hidden=$('#saved-level').hidden=choose;
+  $('#replace-warning').hidden=!(saved && choose);
+  $('#cancel-lobby').hidden=!(choose && (entered || saved));
+  set('#saved-level','Partita salvata · Difficoltà '+view.difficulty);
+  set('#lobby-error',table.notice);
+  $('#levels input[value="'+view.difficulty+'"]').checked=true;
+  if(!$('#confirm').open)$('#confirm').showModal();
+}
+// Repeated native dismissals may produce a non-cancelable cancel event.
+$('#confirm').addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  event.stopPropagation();
+  const dialog = event.currentTarget;
+  if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+});
+$('#confirm').addEventListener('cancel',e=>{if(!entered){e.preventDefault();if(table.saved)openLobby(true);}});
+set('#notice',table.refresh().notice||'');render();openLobby(true);

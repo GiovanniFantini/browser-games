@@ -73,7 +73,14 @@
     <p>La sessione termina dopo otto mani, quando esaurisci le fiches o resta un unico giocatore. La classifica segue il saldo. Dal mazzo puoi iniziare la mano successiva o una rivincita. Tieni premuto il panno durante i turni avversari per accelerare. Il libretto mette in pausa il gioco.</p>
   </dialog>
   <dialog id="report"><button class="close" aria-label="Chiudi">×</button><small class="eyebrow">Resoconto del tavolo</small><h2 id="report-title"></h2><div id="report-body"></div></dialog>
-  <dialog id="confirm"><button class="close" aria-label="Annulla">×</button><h2>Nuova sessione?</h2><p>Ricomincerai con 40 fiches. La sessione corrente sarà sostituita.</p><div class="dialog-actions"><button class="close-other">Continua a giocare</button><button id="restart-yes">Distribuisci</button></div></dialog>
+  <dialog id="confirm" aria-labelledby="lobby-title"><h2 id="lobby-title">Poker a cinque carte</h2>
+    <div id="saved-game"><p id="saved-level"></p><button id="resume">Riprendi</button> <button id="new-match">Nuova partita</button></div>
+    <div id="level-choice"><fieldset><legend>Difficoltà degli avversari</legend>
+      <label><input type="radio" name="difficulty" value="facile"> Facile <small>Giocano soprattutto la combinazione in mano.</small></label>
+      <label><input type="radio" name="difficulty" value="media" checked> Media <small>Confrontano i cambi e il prezzo della chiamata.</small></label>
+      <label><input type="radio" name="difficulty" value="difficile"> Difficile <small>Leggono insieme puntate, cambi e posizione.</small></label>
+    </fieldset><p id="replace-warning">Iniziando sostituirai la sessione salvata.</p>
+    <button id="restart-yes">Inizia partita</button> <button id="cancel-lobby">Annulla</button></div><p id="lobby-error" role="status"></p></dialog>
   <div id="ghost" hidden aria-hidden="true"></div><div id="demo" hidden aria-hidden="true">☞</div>
   <script type="module" src="src/ui.js"></script>
 </body>

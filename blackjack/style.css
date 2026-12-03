@@ -39,3 +39,5 @@ dialog{background:#252b24;border:1px solid #a68e60;color:var(--ink);border-radiu
 .human .fan:not(.empty) {height:clamp(89px,12.4vh,128px)}
 .guests .fan:not(.empty) {height:clamp(64px,9vh,94px)}
 @media(max-width:700px){.human .hands{gap:4px}.lane-number,.hand-result{font-size:9px}.stake-token{min-width:15px;height:16px}.human .fan:not(.empty){height:70px}.shoe-body{width:63px}}
+
+#levels{margin:1rem 0;padding:.6rem 1rem;border:1px solid #a48f60;border-radius:.5rem}#levels label{display:block;padding:.45rem;cursor:pointer}#levels small{display:block;margin-left:1.55rem;font:inherit;font-size:.88rem;line-height:1.4}#levels input{accent-color:#ac8144}#advice{line-height:1.45}#confirm button[hidden],#levels[hidden]{display:none}

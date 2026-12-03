@@ -325,3 +325,13 @@ canvas[data-reordering] ~ :is(.meld-check, .opening-zone, .hand-hint, .turn-hint
   clip-path: inset(50%);
   white-space: nowrap;
 }
+
+#lobby { width: min(29rem, 92vw); margin: auto; padding: 1.6rem; border: 1px solid #aa8555; border-radius: .7rem; background: #19332f; color: #fff3dc; box-shadow: 0 1rem 5rem #0009; }
+#lobby::backdrop { background: #101914e8; }
+#lobby h2 { margin: 0 0 .8rem; font: 2rem Georgia,serif; }
+#lobby fieldset { border: 0; padding: 0; margin: 0 0 .8rem; }
+#lobby legend { padding: 0; margin-bottom: .6rem; }
+#lobby label { display: block; padding: .5rem; border-top: 1px solid #658176; cursor: pointer; }
+#lobby input { accent-color: #e2bd73; }
+#lobby small { display: block; margin-left: 1.7rem; color: #d3e2d9; }
+#lobby button { border: 1px solid #bc9964; border-radius: .3rem; padding: .55rem .85rem; background: #f0d7a2; color: #271f15; cursor: pointer; font: inherit; }

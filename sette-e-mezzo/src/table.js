@@ -5,6 +5,7 @@ export { chooseNpcAction } from './npc.js';
 const SAVE_KEY = 'browser-games.sette-e-mezzo.v1';
 const BACKUP_KEY = SAVE_KEY + '.riserva';
 const VERSION = 2;
+const levels = ['facile', 'media', 'difficile'];
 const MAX_ACTIONS = 2_000;
 const LEGACY_NPC_STATE = 0;
 const UINT32_SIZE = 0x100000000;
@@ -36,14 +37,14 @@ function tableError(code, message) {
 function decode(text) {
   if (text === null) return null;
   try {
-    const { version, revision, seed, history, npcRngState } = JSON.parse(text);
+    const { version, revision, seed, history, npcRngState, difficulty = 'media' } = JSON.parse(text);
     if ((version !== 1 && version !== VERSION) ||
-        !Number.isSafeInteger(revision) || !isUint32(seed) ||
+        !levels.includes(difficulty) || !Number.isSafeInteger(revision) || !isUint32(seed) ||
         !Array.isArray(history) || history.length > MAX_ACTIONS || revision < history.length ||
         (version === VERSION && !isUint32(npcRngState))) return null;
 
     return {
-      version,
+      version, difficulty,
       revision,
       state: history.reduce(act, newGame(seed)),
       // Valore stabile per le partite prive di un flusso NPC salvato.
@@ -54,7 +55,9 @@ function decode(text) {
   }
 }
 
-export function openTable() {
+export function openTable({ lobby = false } = {}) {
+  let difficulty = 'media';
+  let saved = false;
   let state;
   let npcRngState;
   let revision = 0;
@@ -63,18 +66,20 @@ export function openTable() {
   let notice = '';
 
   function view() {
-    return { ...viewFor(state, 0), revision };
+    return { ...viewFor(state, 0), revision, difficulty };
   }
 
   function npcView() {
     const seat = state.turn;
     if (!Number.isInteger(seat) || seat < 1 || seat > 3) return null;
-    return { ...viewFor(state, seat), revision, npcRoll: npcRoll(npcRngState) };
+    return { ...viewFor(state, seat), revision, difficulty, npcRoll: npcRoll(npcRngState) };
   }
 
   function startNewGame() {
-    state = newGame(freshSeed());
-    npcRngState = freshSeed();
+    difficulty = 'media';
+    saved = false;
+    state = newGame(lobby ? 0 : freshSeed());
+    npcRngState = lobby ? 0 : freshSeed();
   }
 
   function read() {
@@ -97,14 +102,15 @@ export function openTable() {
     if (unchanged(copies)) return { changed: false, view: view(), notice };
 
     const [main, backup] = copies;
-    const saved = decode(main);
-    const recovered = saved ?? decode(backup);
-    primaryValid = Boolean(saved);
+    const primary = decode(main);
+    const recovered = primary ?? decode(backup);
+    primaryValid = Boolean(primary);
     notice = '';
-    const canRecover = recovered && (saved || recovered.revision >= revision);
+    const canRecover = recovered && (primary || recovered.revision >= revision);
     if (canRecover) {
-      ({ state, revision, npcRngState } = recovered);
-      if (!saved) notice = 'Partita ripresa dalla copia di riserva.';
+      ({ state, revision, npcRngState, difficulty } = recovered);
+      saved = true;
+      if (!primary) notice = 'Partita ripresa dalla copia di riserva.';
     } else if (main !== null || backup !== null) {
       if (state) {
         notice = 'Salvataggio illeggibile. La partita aperta è ancora disponibile.';
@@ -147,7 +153,7 @@ export function openTable() {
     }
   }
 
-  function commit(next, nextNpcRngState, expectedRevision, increment = 1) {
+  function commit(next, nextNpcRngState, expectedRevision, increment = 1, nextLevel = difficulty) {
     checkCurrent(expectedRevision);
     const nextRevision = revision + increment;
     if (!Number.isSafeInteger(nextRevision)) {
@@ -155,7 +161,7 @@ export function openTable() {
     }
     const text = JSON.stringify({
       version: VERSION, revision: nextRevision, seed: next.seed, history: next.history,
-      npcRngState: nextNpcRngState
+      npcRngState: nextNpcRngState, difficulty: nextLevel
     });
     const storage = globalThis.localStorage;
     try {
@@ -167,6 +173,8 @@ export function openTable() {
     observed[0] = text;
     primaryValid = true;
     state = next;
+    difficulty = nextLevel;
+    saved = true;
     npcRngState = nextNpcRngState;
     revision = nextRevision;
     notice = '';
@@ -201,7 +209,7 @@ export function openTable() {
   }
 
   refresh();
-  if (observed?.every(copy => copy === null)) {
+  if (!lobby && observed?.every(copy => copy === null)) {
     try {
       commit(state, npcRngState, revision, 0);
     } catch (error) {
@@ -212,10 +220,12 @@ export function openTable() {
   return {
     view,
     npcView,
+    get saved() { return saved; },
     act: (action, expectedRevision) => report(() => perform(action, expectedRevision)),
-    restart: expectedRevision => report(() => {
+    restart: (expectedRevision, nextLevel = difficulty) => report(() => {
+      if (!levels.includes(nextLevel)) throw tableError('invalid', 'Difficoltà sconosciuta.');
       checkCurrent(expectedRevision);
-      return commit(newGame(freshSeed()), freshSeed(), expectedRevision);
+      return commit(newGame(freshSeed()), freshSeed(), expectedRevision, 1, nextLevel);
     }),
     refresh
   };

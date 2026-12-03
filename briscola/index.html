@@ -31,8 +31,27 @@
     <footer>
       <p id="status" role="status">Apertura del tavolo…</p>
       <p id="notice"></p>
+      <button id="new-game" type="button">Nuova partita</button> <span id="level-label"></span>
     </footer>
   </main>
+  <dialog id="lobby" aria-labelledby="lobby-title">
+    <h2 id="lobby-title">Briscola</h2>
+    <div id="saved-menu">
+      <p id="saved-level"></p>
+      <button id="resume" type="button">Riprendi</button>
+      <button id="replace" type="button">Nuova partita</button>
+    </div>
+    <form id="levels">
+      <fieldset><legend>Scegli la difficoltà</legend>
+        <label><input type="radio" name="difficulty" value="facile"> Facile <small>Prende i carichi evidenti e conserva le briscole alte.</small></label>
+        <label><input type="radio" name="difficulty" value="media" checked> Media <small>Conta le carte uscite e valuta l’ultima pesca.</small></label>
+        <label><input type="radio" name="difficulty" value="difficile"> Difficile <small>Confronta le mani possibili e cerca la presa che vale 61 punti.</small></label>
+      </fieldset>
+      <p id="replace-warning">La nuova smazzata sostituirà quella salvata.</p>
+      <button type="submit">Inizia partita</button>
+      <button id="cancel-start" type="button">Annulla</button>
+    </form>
+  </dialog>
   <dialog id="rules" aria-labelledby="rules-title">
     <form method="dialog"><button aria-label="Chiudi il libretto">×</button></form>
     <h2 id="rules-title">Il duello</h2>

@@ -24,7 +24,8 @@ const ScalaOpponents = (rules => {
   function observe(round) {
     const { seat, active, opened, completed, phase, collected } = round;
     return { seat, active, opened, completed, phase, collected, hand: round.hands[seat],
-      stockCount: round.stock.length, discards: round.discard, melds: round.melds };
+      counts: round.hands.map(cards => cards.length), scores: rules.standings(round).scores,
+      lastPickups: round.lastPickups ?? [], stockCount: round.stock.length, discards: round.discard, melds: round.melds };
   }
 
   function unknownCards({ hand, discards, melds }) {
@@ -135,19 +136,31 @@ const ScalaOpponents = (rules => {
     })));
   }
 
-  function chooseDraw(view) {
+  function chooseDraw(view, level = 'media') {
     if (view.phase !== 'draw') return null;
     const { seat, hand, discards, melds, opened, stockCount } = view;
     const top = discards.at(-1);
     if (opened[seat] && top) {
       const limit = hand.length + 1 - rules.openingReserve(view);
-      const game = meldCandidates([...hand, top], limit, top)
-        .sort((a, b) => b.count - a.count || b.points - a.points)[0];
+      const options = meldCandidates([...hand, top], limit, top);
+      // The top card has to be played immediately. Compare the resulting
+      // hands, including the legal discard, before committing to a meld.
+      const costAfter = game => {
+        const kept = hand.filter(card => !game.ids.includes(card.id));
+        const discardable = kept.filter(card => !opened[seat] || activeDiscard(card));
+        const relief = Math.max(0, ...discardable.map(penalty));
+        return kept.reduce((sum, card) => sum + penalty(card), 0) - relief;
+      };
+      const activeDiscard = card => hand.length <= 2 || view.active.length === 2 ||
+        !melds.some(meld => rules.attachments(meld, card).length);
+      options.sort((a, b) => b.count - a.count ||
+        (level === 'facile' ? 0 : costAfter(a) - costAfter(b)) || b.points - a.points);
+      const game = options[0];
       if (game) return { type: 'collect', id: top.id,
         destination: { type: 'new', handIds: game.ids.filter(id => id !== top.id), placement: game.placement } };
 
       const [destination] = attachmentMoves(melds, top);
-      if (destination && (!stockCount || completionChances(hand, unknownCards(view)).either < 0.25)) {
+      if (destination && (level === 'difficile' || !stockCount || completionChances(hand, unknownCards(view)).either < 0.25)) {
         return { type: 'collect', id: top.id, destination };
       }
     }
@@ -164,21 +177,46 @@ const ScalaOpponents = (rules => {
     return best;
   }
 
-  function chooseDiscard(view, legal) {
+  function chooseDiscard(view, legal, level = 'media') {
     if (legal.length < 2) return legal[0];
     const { hand, seat, opened, active, melds } = view;
     let following = (seat + 1) % opened.length;
     while (!active.includes(following)) following = (following + 1) % opened.length;
     const unknown = unknownCards(view);
+    const rivals = active.filter(index => index !== seat);
+    const imminent = rivals.some(index => opened[index] && view.counts[index] <= 3);
+    const nearLimit = (view.scores[seat] ?? 0) >= 75;
+    const urgent = level === 'difficile' && imminent;
+    const pickup = deck.find(card => card.id === view.lastPickups[following]);
+    // Generate the legal melds once. Discarding a card removes exactly the
+    // candidates containing its bit, without changing the others' scores.
+    const candidates = opened[seat] ? [] : meldCandidates(hand, hand.length - 1);
     let best;
     let bestScore = -Infinity;
     for (const card of legal) {
       const kept = hand.filter(entry => entry !== card);
       const chance = completionChances(kept, unknown);
-      const ready = opened[seat] ? 0 : bestMelds(kept, meldCandidates(kept, kept.length), kept.length, 0).points;
+      const bit = 1n << BigInt(hand.indexOf(card));
+      const ready = opened[seat] ? 0 : bestMelds(hand, candidates.filter(move => !(move.mask & bit)), kept.length, 0).points;
       const feedsTable = opened[following] && attachmentMoves(melds, card).length > 0;
-      const score = ready + 24 * chance.either + 12 * (chance.group + chance.run) +
+      const supportsPickup = pickup && !isJoker(card) && (card.rank === pickup.rank ||
+        card.suit === pickup.suit && Math.abs(rules.ranks.indexOf(card.rank) - rules.ranks.indexOf(pickup.rank)) <= 2);
+      let score = ready + 24 * chance.either + 12 * (chance.group + chance.run) +
         penalty(card) * 0.25 - (feedsTable ? 6 : 0) - (isJoker(card) ? 12 : 0);
+      if (level === 'facile') {
+        const partner = kept.some(other => other.rank === card.rank && other.suit !== card.suit ||
+          other.suit === card.suit && Math.abs(rules.ranks.indexOf(other.rank) - rules.ranks.indexOf(card.rank)) === 1);
+        score = ready + penalty(card) * .34 - (partner ? 2 : 0) - (isJoker(card) ? 18 : 0);
+      } else {
+        if (supportsPickup && opened[following]) score -= level === 'difficile' ? 3 : 1;
+        if (imminent) score += penalty(card) * (level === 'difficile' ? .85 : .2);
+        if (level === 'difficile') {
+          const residual = kept.reduce((total, entry) => total + penalty(entry), 0);
+          if (urgent && nearLimit && view.scores[seat] + residual >= rules.eliminationLimit) score -= 20;
+          if (urgent && nearLimit) score += penalty(card) * 1.4;
+          if (feedsTable && view.counts[following] <= 2) score -= 15;
+        }
+      }
       if (score > bestScore) {
         best = card;
         bestScore = score;
@@ -199,11 +237,33 @@ const ScalaOpponents = (rules => {
     }
   }
 
-  function* turn(round) {
+  function recoverJoker(round) {
+    const hand = round.hands[round.seat];
+    for (const [source, meld] of round.melds.entries()) {
+      if (!meld.joker) continue;
+      for (const card of hand) {
+        const swap = rules.jokerReplacement(meld, card);
+        if (!swap) continue;
+        const rest = hand.filter(entry => entry !== card);
+        const limit = rest.length + 1 - rules.openingReserve(round);
+        const plans = meldCandidates([...rest, swap.joker], limit, swap.joker)
+          .sort((a, b) => b.count - a.count || b.points - a.points);
+        const plan = plans[0];
+        const reuse = plan ? { type: 'new', handIds: plan.ids.filter(id => id !== swap.joker.id), placement: plan.placement }
+          : attachmentMoves(round.melds, swap.joker).find(move => move.meld !== source);
+        if (!reuse || !rules.replaceJoker(round, card.id, source, reuse)) continue;
+        return { type: 'replace', cards: [card, ...rest.filter(entry => !hand.includes(entry))],
+          joker: swap.joker, source, index: swap.index };
+      }
+    }
+    return null;
+  }
+
+  function* turn(round, level = 'media') {
     if (!['draw', 'discard'].includes(round.phase)) return null;
     const result = { source: null, opened: 0, placed: 0, discarded: null, blocked: false };
     if (round.phase === 'draw') {
-      const choice = chooseDraw(observe(round));
+      const choice = chooseDraw(observe(round), level);
       const drawn = choice?.type === 'collect' ? rules.collect(round, choice.id, choice.destination)
         : choice?.type === 'draw' && rules.draw(round);
       if (!drawn) return { ...result, blocked: true };
@@ -223,6 +283,13 @@ const ScalaOpponents = (rules => {
       yield { type: 'lay', cards: round.melds.slice(firstMeld).flatMap(meld => meld.cards), points: result.opened };
     }
     if (round.opened[round.seat]) {
+      if (level === 'difficile') {
+        let replacement;
+        while ((replacement = recoverJoker(round))) {
+          result.placed += replacement.cards.length;
+          yield replacement;
+        }
+      }
       for (const action of applyTableMoves(round)) {
         result.placed++;
         yield action;
@@ -230,15 +297,15 @@ const ScalaOpponents = (rules => {
     }
     const view = observe(round);
     const legal = view.hand.filter(card => !rules.discardIssue(round, card.id, true));
-    const discard = chooseDiscard(view, legal);
+    const discard = chooseDiscard(view, legal, level);
     if (!discard || !rules.discard(round, discard.id, true)) return { ...result, blocked: true };
     result.discarded = discard;
     yield { type: 'discard', card: discard };
     return result;
   }
 
-  function play(round) {
-    const actions = turn(round);
+  function play(round, level = 'media') {
+    const actions = turn(round, level);
     let step = actions.next();
     while (!step.done) step = actions.next();
     if (step.value?.discarded) rules.advanceTurn(round);

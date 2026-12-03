@@ -45,3 +45,8 @@ main{width:min(97%,1730px);margin:auto}button,a{font:inherit;color:inherit}butto
 @media(max-width:850px){.guests{--seat-gap:2%}.seat-head{padding:3px 5px}}
 @media(max-width:690px){.guests{--seat-gap:1%;top:15%;height:28%}.seat .fan{--card-w:50px;--card-h:77px}.human .fan{--card-w:66px;--card-h:100px}#bank-tray{height:16px;top:-19px}.seat-head{padding:2px}.score{font-size:.72rem}}
 @media(prefers-reduced-motion:reduce){#bank-tray{transition:none}}
+
+#level-menu fieldset{border:1px solid #aa915b;margin:1em 0;padding:1em}
+#level-menu label{display:block;padding:.45em;cursor:pointer}
+#level-menu small{display:block;margin-left:2em;font-size:.85em}
+#lobby-exit{color:inherit} #confirm [hidden]{display:none}

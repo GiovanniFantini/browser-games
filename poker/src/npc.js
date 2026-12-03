@@ -63,6 +63,72 @@ function handStrength([category, mainRank], beforeDraw, outs) {
   }
 }
 
+
+// Approximate category frequencies in a rival's final hand, conditioned on
+// the number of replacements. Reweight again using that seat's public bets.
+const ranges = [
+  [.02,.04,.05,.07,.29,.26,.24,.025,.005],
+  [.15,.18,.39,.03,.075,.085,.085,.005,0],
+  [.14,.27,.12,.405,.009,.006,.04,.01,0],
+  [.18,.59,.16,.065,.001,.001,.002,.001,0],
+  [.44,.43,.075,.047,.003,.002,.002,.001,0]
+];
+function equityAgainst(score, rival, line, before) {
+  const count = before ? 4 : Math.min(rival.drawCount ?? 4,4);
+  const weights = ranges[count];
+  let total=0, beaten=0;
+  for(let cat=0;cat<weights.length;cat++){
+    // The full line matters: raising on both streets strengthens the range.
+    const weight=weights[cat]*Math.exp(Math.min(3,line)*Math.min(cat,5)*0.25);
+    total+=weight;
+    if(score[0]>cat)beaten+=weight;
+    if(score[0]===cat)beaten+=weight*((score[1]-1.5)/13);
+  }
+  return beaten/total;
+}
+
+function bestDraw(cards, score, project, noise){
+  const standard=discards(cards,score,project);
+  if(score[0]>=2)return standard;
+  const candidates=[standard];
+  if(score[0]===1){
+
+    const four=cards.find(c=>cards.filter(d=>suit(d)===suit(c)).length===4);
+    if(four!==undefined)candidates.push(cards.filter(c=>suit(c)!==suit(four)));
+  }else{
+    const high=cards.filter(c=>rank(c)>=11);
+    if(high.length>=2)candidates.push(cards.filter(c=>!high.includes(c)));
+    if(project)candidates.push(cards.filter(c=>rank(c)!==score[1]));
+  }
+  if(candidates.length===1)return standard;
+  let seed=(noise*0x100000000)>>>0;
+  const deck=Array.from({length:52},(_,i)=>i).filter(c=>!cards.includes(c));
+  const values=candidates.map(()=>0);
+  for(let sample=0;sample<48;sample++){
+    const sampleDeck=deck.slice();
+    for(let i=0;i<5;i++){
+      seed=(Math.imul(seed,1664525)+1013904223)>>>0;
+      const j=i+Math.floor(seed/0x100000000*(sampleDeck.length-i));
+      [sampleDeck[i],sampleDeck[j]]=[sampleDeck[j],sampleDeck[i]];
+    }
+    for(const [i,drop] of candidates.entries()){
+      const hand=cards.filter(c=>!drop.includes(c)).concat(sampleDeck.slice(0,drop.length));
+      const [cat,high]=evaluateHand(hand).score;
+      values[i]+=handStrength([cat,high],false,0);
+    }
+  }
+  return candidates[values.indexOf(Math.max(...values))];
+}
+
+function simpleBet(view, category, high){
+  const {turn:seat,legal,players,pot}=view;
+  if(legal.bet&&(category>=2 || category===1&&high>=12&&!legal.toCall)){
+    return {type:'bet',seat,amount:Math.min(legal.maxBet,Math.max(legal.minBet,players[seat].roundBet+legal.toCall+Math.max(2,Math.round(pot/3))))};
+  }
+  if(legal.check)return {type:'check',seat};
+  if(legal.call && (category>0 || legal.toCall<=2&&high>=12))return {type:'call',seat};
+  return {type:legal.fold?'fold':'call',seat};
+}
 export function chooseNpcAction(view) {
   const { phase, turn: seat, dealer, players, legal, pot, npcRoll = 0.5, actions = [] } = view;
   if (phase === 'result') return legal.next ? { type: 'next', seat: 0 } : null;
@@ -75,7 +141,12 @@ export function chooseNpcAction(view) {
   const { score } = evaluateHand(cards);
   const [category] = score;
   const draw = category === 0 && phase !== 'bet2' ? findOneCardDraw(cards) : null;
-  if (phase === 'draw') return { type: 'draw', seat, cards: discards(cards, score, draw) };
+  if (phase === 'draw') {
+    const drop = view.difficulty==='media'||view.difficulty==='difficile'
+      ? bestDraw(cards,score,draw,npcRoll) : discards(cards,score,view.difficulty==='facile'?null:draw);
+    return {type:'draw',seat,cards:drop};
+  }
+  if(view.difficulty==='facile')return simpleBet(view,category,score[1]);
 
   const opponents = players
     .map((opponent, index) => ({ opponent, index }))
@@ -105,6 +176,30 @@ export function chooseNpcAction(view) {
     - (cost > 0 && aggressor && aggressor.seat !== seat ? 0.045 : 0)
     + 0.07 * (0.5 - npcRoll);
 
+  if(view.difficulty==='difficile' || view.difficulty==='media'){
+    // Before the exchange, a pair retains its improvement potential.
+    const advanced = view.difficulty==='difficile';
+    let equity=1;
+    for(const {opponent,index} of opponents){
+      const line=actions.filter(a=>a.seat===index&&a.type==='bet')
+        .reduce((n,a)=>n+(a.phase==='bet2'?1.5:0.8),0);
+      equity*=equityAgainst(score,opponent,advanced ? line : Number(aggressor?.seat===index),beforeDraw);
+    }
+    if(beforeDraw)equity=Math.max(equity,Math.max(0,strength)*0.52);
+    const canBluff=advanced&&opponents.length===1&&canBet.length===1&&inPosition&&
+      (beforeDraw?draw?.outs>=8:opponents[0].opponent.drawCount>=3)&&
+      !aggressor && npcRoll<0.14;
+    const value=equity>(advanced?(cost?0.68:0.48):(cost?0.72:0.54));
+    if(legal.bet&&canBet.length&&(value||canBluff)){
+      const fraction=canBluff?0.55:equity>0.85?1:0.58;
+      const effective=Math.max(...canBet.map(({opponent})=>opponent.roundBet+opponent.balance));
+      const amount=Math.max(legal.minBet,Math.min(legal.maxBet,effective,player.roundBet+legal.toCall+Math.round((eligiblePot+cost)*fraction)));
+      return {type:'bet',seat,amount};
+    }
+    if(legal.check)return {type:'check',seat};
+    if(legal.call && (equity>=potOdds+(advanced?0.035:0.065)*stackPressure||!legal.fold))return {type:'call',seat};
+    return {type:'fold',seat};
+  }
   const openingThreshold = inPosition ? 0.49 : 0.56;
   const raiseThreshold = 0.76 + 0.14 * potOdds + 0.1 * stackPressure;
   const bluff = !beforeDraw && cost === 0 && category === 0 && inPosition

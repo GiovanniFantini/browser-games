@@ -67,3 +67,10 @@ body { background: radial-gradient(ellipse at 30% 0, #26354d, #0d1421 65%); }
   #seat-1, #seat-2 { left: 13%; }
   #seat-4, #seat-5 { left: 87%; }
 }
+
+#confirm{max-width:min(440px,92vw)}#levels{border:0;margin:1em 0;padding:0}
+#levels legend{margin-bottom:.65em}#levels label{display:block;color:#f8eed8;background:#17283b;border:1px solid #526173;border-radius:6px;padding:.65em;margin:.4em 0;cursor:pointer}
+#levels label:has(:checked){border-color:#d6ab66}#levels span{display:block;margin-left:1.55em;font-size:.86em;color:#c5cfdd}
+#confirm [hidden]{display:none}#confirm button{margin:.4em .4em .4em 0}#level{text-transform:capitalize}
+
+#lobby-exit { color: var(--gold); }

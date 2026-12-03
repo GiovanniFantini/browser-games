@@ -269,3 +269,13 @@ select {
   .masthead a { font-size: .82rem; }
   .pannello-conteggio { padding-top: 0; }
 }
+
+#scelta-partita { color: #23392d; background: #fff9e9; border: 1px solid #827251; border-radius: 12px; padding: 1.5rem; width: min(390px, 85vw); box-shadow: 0 16px 70px #17281c55; }
+#scelta-partita::backdrop { background: #18291fcc; }
+#scelta-partita h2 { margin: 0 0 .7rem; font: 2rem Georgia, serif; }
+#scelta-partita fieldset { border: 0; padding: 0; margin: 1rem 0; }
+#scelta-partita legend { margin-bottom: .6rem; }
+#scelta-partita label { display: block; padding: .55rem; border-top: 1px solid #c9c4b1; cursor: pointer; }
+#scelta-partita small { display: block; margin-left: 1.6rem; }
+#scelta-partita button, #nuova-partita { cursor: pointer; border: 1px solid #879787; padding: .45rem .8rem; border-radius: 5px; background: #ecf1e7; color: #253f30; }
+#scelta-partita button[type=submit] { background: #375741; color: white; }

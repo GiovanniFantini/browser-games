@@ -46,6 +46,12 @@
   ];
   const catalog = new Map(ScopaCards.cards.map(card => [card.id, card]));
   const salvataggio = creaSalvataggioScopa(catalog);
+  const dialogo = document.querySelector('#scelta-partita');
+  const configura = document.querySelector('#configura-partita');
+  const riprendi = document.querySelector('#riprendi');
+  const cambia = document.querySelector('#cambia-partita');
+  const nuova = document.querySelector('#nuova-partita');
+  let livello = 'media';
   const storia = [];
   const sampleHand = ['coppe-6', 'spade-1', 'denari-10'].map(id => catalog.get(id));
   const gl = canvas.getContext('webgl', { alpha: true });
@@ -220,9 +226,8 @@
           drawCapturePile(piles[posto], visible, posto, markerCount, ease(elapsed / markerSlideTime));
         }
       }
-      if (timer === null && !azioneInAttesa && !mossaAvversario && !raccoltaInCorso) {
-        if (!mazziere) esegui(iniziaPartita);
-        else if (migrazionePendente || apertura?.turno === null && !apertura.conteggio) {
+      if (mazziere && !dialogo.open && timer === null && !azioneInAttesa && !mossaAvversario && !raccoltaInCorso) {
+        if (migrazionePendente || apertura?.turno === null && !apertura.conteggio) {
           esegui(consolidaPosizione);
         } else if (apertura === null) pianifica(nuovaApertura, 400);
         else if (apertura.re >= 3) pianifica(ritiraCarte, 1800);
@@ -620,7 +625,7 @@
     const erroreScrittura = 'Salvataggio non disponibile in questo browser.';
     revisioneVista++;
     migrazionePendente = false;
-    const esito = salvataggio.salva(mazziere, apertura, storia, generatore);
+    const esito = salvataggio.salva(mazziere, apertura, storia, generatore, livello);
     if (esito === 'conflitto') ripristina(true);
     else if (esito === 'errore') {
       avvisaSalvataggio(erroreScrittura);
@@ -744,6 +749,55 @@
     nuovaApertura();
   }
 
+  function nomeLivello() {
+    return livello.charAt(0).toUpperCase() + livello.slice(1);
+  }
+
+  function apriMenu(scegli) {
+    clearTimeout(timer);
+    timer = null;
+    configura.hidden = !scegli;
+    configura.elements.livello.value = livello;
+    riprendi.hidden = !mazziere;
+    cambia.hidden = scegli;
+    const stato = document.querySelector('#partita-salvata');
+    stato.hidden = !mazziere;
+    stato.textContent = scegli ? 'Inizia partita sostituirà la partita salvata.' :
+      'Partita salvata · ' + nomeLivello();
+    if (!dialogo.open) dialogo.showModal();
+  }
+
+  nuova.addEventListener('click', () => apriMenu(true));
+  cambia.addEventListener('click', () => apriMenu(true));
+  riprendi.addEventListener('click', () => {
+    dialogo.close();
+    schedule();
+  });
+  // Repeated native dismissals may produce a non-cancelable cancel event.
+  dialogo.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const dialog = event.currentTarget;
+    if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+  });
+  dialogo.addEventListener('cancel', event => {
+    event.preventDefault();
+    if (mazziere) riprendi.click();
+  });
+  configura.addEventListener('submit', event => {
+    event.preventDefault();
+    esegui(() => {
+      livello = configura.elements.livello.value;
+      document.querySelector('#livello-attivo').textContent = nomeLivello();
+      dialogo.close();
+      scartaTransitori();
+      azzeraRegistro();
+      if (mazziere && renderer) ricreaRenderer();
+      iniziaPartita();
+    });
+  });
+
   function prossimoTiro() {
     return tiraMazzo(generatore);
   }
@@ -769,11 +823,7 @@
   rivincita.addEventListener('click', event => {
     event.preventDefault();
     if (!comandoCorrente(event) || !renderer || vincitore === null) return;
-    esegui(() => {
-      azzeraRegistro();
-      iniziaPartita();
-      ricreaRenderer();
-    });
+    apriMenu(true);
   });
 
   mazzoSuccessivo.addEventListener('click', event => {
@@ -849,7 +899,7 @@
     const { mani, centro, raccolte, scope, tallone, ultimoPostoConPresa } = apertura;
     const { indice, carta, bersagli } = scegliMossaAvversario({
       mano: mani.opponent, centro, raccolte, scope, ultimoPostoConPresa, mazziere,
-      carteNelTallone: tallone.length, carteInManoAlGiocatore: mani.player.length,
+      livello, totali, carteNelTallone: tallone.length, carteInManoAlGiocatore: mani.player.length,
     });
     gioca('opponent', carta, bersagli, oppositeLayout(mani.opponent.length)[indice]);
   }
@@ -1014,6 +1064,8 @@
     archivioLetto = true;
     scartaTransitori();
     azzeraRegistro();
+    livello = dati?.livello ?? 'media';
+    document.querySelector('#livello-attivo').textContent = nomeLivello();
     mazziere = dati?.mazziere;
     apertura = dati?.apertura;
     generatore = dati?.generatore;
@@ -1026,6 +1078,7 @@
       aggiungiTotale(conteggioMano);
     }
     showOpening();
+    if (esterno && (!mazziere || dialogo.open)) apriMenu(!mazziere);
   }
 
   function aggiornaDaArchivio() {
@@ -1058,10 +1111,11 @@
       showLayout();
     } else {
       campanello.hidden = false;
-      if (!archivioLetto) ripristina();
-      else if (!aggiornaDaArchivio()) showOpening();
-      if (!mazziere) esegui(iniziaPartita);
-      else if (migrazionePendente || apertura?.turno === null && !apertura.conteggio) esegui(consolidaPosizione);
+      nuova.hidden = false;
+      if (!archivioLetto) {
+        ripristina();
+        apriMenu(!mazziere);
+      } else if (!aggiornaDaArchivio()) showOpening();
     }
   }
 

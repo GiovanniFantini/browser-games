@@ -3,6 +3,7 @@ import { newGame, act, viewFor } from './engine.js';
 const SAVE_KEY = 'browser-games.mercante-in-fiera.v1';
 const BACKUP_KEY = SAVE_KEY + '.riserva';
 const VERSION = 2;
+const levels = ['facile', 'media', 'difficile'];
 const MAX_ACTIONS = 800;
 const LEGACY_NPC_STATE = 0;
 // Associa lo stato alla vista emessa dal tavolo senza inserirlo nei dati pubblici.
@@ -31,15 +32,15 @@ function tableError(code, message, cause) {
 function decode(text) {
   if (text === null) return null;
   try {
-    const { version, revision, seed, history, npcRngState } = JSON.parse(text);
-    if ((version !== 1 && version !== VERSION) ||
+    const { version, revision, seed, history, npcRngState, difficulty = 'media' } = JSON.parse(text);
+    if (!levels.includes(difficulty) || (version !== 1 && version !== VERSION) ||
         !Number.isSafeInteger(revision) || revision >= Number.MAX_SAFE_INTEGER ||
         !Number.isInteger(seed) || !Array.isArray(history) ||
         history.length > MAX_ACTIONS || revision < history.length) return null;
     if (version === VERSION &&
         (!Number.isInteger(npcRngState) || npcRngState < 0 || npcRngState > 0xffffffff)) return null;
     return {
-      version, revision, state: history.reduce(act, newGame(seed)),
+      version, revision, difficulty, state: history.reduce(act, newGame(seed)),
       // Il v1 non ha un flusso NPC. La partenza resta stabile anche se la migrazione
       // non può essere scritta al primo tentativo, senza usare il seed del mazzo.
       npcRngState: version === 1 ? LEGACY_NPC_STATE : npcRngState
@@ -49,7 +50,9 @@ function decode(text) {
   }
 }
 
-export function openTable() {
+export function openTable({ deferStart = false } = {}) {
+  let difficulty = 'media';
+  let savedGame = false;
   let state;
   let npcRngState;
   let revision = 0;
@@ -58,12 +61,14 @@ export function openTable() {
   let notice = '';
 
   function view() {
-    const visible = { ...viewFor(state, 0), revision };
+    const visible = { ...viewFor(state, 0), difficulty, revision };
     npcStatesByView.set(visible, npcRngState);
     return visible;
   }
 
   function startNewGame() {
+    difficulty = 'media';
+    savedGame = false;
     state = newGame();
     npcRngState = freshNpcState();
   }
@@ -95,7 +100,8 @@ export function openTable() {
     notice = '';
     const canRecover = recovered && (saved || recovered.revision >= revision);
     if (canRecover) {
-      ({ state, revision, npcRngState } = recovered);
+      ({ state, revision, npcRngState, difficulty } = recovered);
+      savedGame = true;
       if (!saved) notice = 'Partita ripresa dalla copia di riserva.';
     } else if (main !== null || backup !== null) {
       if (state) {
@@ -122,12 +128,13 @@ export function openTable() {
     return { changed: true, view: view(), notice };
   }
 
-  function commit(next, expectedRevision, increment = 1, nextNpcRngState = npcRngState) {
+  function commit(next, expectedRevision, increment = 1, nextNpcRngState = npcRngState, nextDifficulty = difficulty) {
+    if (!levels.includes(nextDifficulty)) throw tableError('invalid', 'Difficoltà sconosciuta.');
     checkCurrent(expectedRevision);
     const nextRevision = revision + increment;
     const text = JSON.stringify({
       version: VERSION, revision: nextRevision, seed: next.seed, history: next.history,
-      npcRngState: nextNpcRngState
+      npcRngState: nextNpcRngState, difficulty: nextDifficulty
     });
     const storage = globalThis.localStorage;
     try {
@@ -138,6 +145,8 @@ export function openTable() {
     observed[0] = text;
     primaryValid = true;
     state = next;
+    difficulty = nextDifficulty;
+    savedGame = true;
     npcRngState = nextNpcRngState;
     revision = nextRevision;
     notice = '';
@@ -187,7 +196,7 @@ export function openTable() {
   }
 
   refresh();
-  if (observed?.every(copy => copy === null)) {
+  if (!deferStart && observed?.every(copy => copy === null)) {
     try {
       commit(state, revision, 0);
     } catch (error) {
@@ -195,33 +204,97 @@ export function openTable() {
     }
   }
   return {
-    view,
+    view, hasSavedGame: () => savedGame,
     act: (action, expectedRevision) => report(() => perform(action, expectedRevision)),
-    restart: (expectedRevision = revision) => report(() => commit(newGame(), expectedRevision, 1, freshNpcState())),
+    restart: (expectedRevision = revision, level = difficulty) => report(() => commit(newGame(), expectedRevision, 1, freshNpcState(), level)),
     refresh
   };
 }
 
-function bidLimit(view, seat) {
+// Probabilità del primo posto con le tre buste in ordine. La terna di
+// proprietari è campionata senza reinserimento. Gli ultimi lotti ancora
+// invenduti sono proiettati in parti uguali: al lotto finale il calcolo è esatto.
+function firstPlaceIfBought(view, seat, buyer, price, futurePrice) {
+  const remaining = view.totalLots - view.lotNumber;
+  const counts = view.players.map((p,i) => p.cards.length + (i === buyer ? view.lot.length : 0) + remaining * 0.75);
+  const balances = view.players.map((p,i) => p.balance - (i === buyer ? price : 0));
+  const pot = view.pot + price + remaining * futurePrice;
+  const prizes = [Math.floor(pot / 5), Math.floor(pot * 0.3)];
+  prizes.push(pot - prizes[0] - prizes[1]);
+  let probability = 0;
+  function reveal(index, weight) {
+    if (index === 3) {
+      const highest = Math.max(...balances);
+      if (balances[seat] === highest) probability += weight / balances.filter(b => b === highest).length;
+      return;
+    }
+    for (let owner = 0; owner < 4; owner++) {
+      const chance = counts[owner] / (40 - index);
+      counts[owner]--; balances[owner] += prizes[index];
+      reveal(index + 1, weight * chance);
+      counts[owner]++; balances[owner] -= prizes[index];
+    }
+  }
+  reveal(0, 1);
+  return probability;
+}
+
+// Il soggetto delle figure e l'ordine del mazzo di estrazione sono irrilevanti.
+function auctionPlan(view, seat, difficulty) {
   const { balance, cards } = view.players[seat];
-  const lotsLeft = view.totalLots - view.lotNumber + 1;
-  const averageCards = view.players.reduce((total, player) => total + player.cards.length, 0) / view.players.length;
-  // Ada risparmia, Nino rilancia più volentieri, Lia cerca di recuperare quando ha poche figure.
-  const willingness = [0, 0.85, 1.2, 1][seat];
-  const catchUp = seat === 3 ? 0.16 : 0.1;
-  const collectionValue = Math.max(0.5, Math.min(1.6, 1 + (averageCards - cards.length) * catchUp));
-  const estimatedValue = view.pot * view.lot.length / 40;
-  return Math.floor(Math.min(balance, balance / (lotsLeft + 1), estimatedValue * willingness * collectionValue));
+  const remaining = view.totalLots - view.lotNumber;
+  const fraction = view.lot.length / 40;
+  const style = [1, 0.9, 1.08, 1][seat];
+  const rivals = view.players.filter((_, index) => index !== seat && !view.passed.includes(index));
+  const richest = Math.max(0, ...rivals.map(player => player.balance));
+  const historyPrice = (view.pot - 40 + 10) / view.lotNumber;
+  const liquid = Math.min(historyPrice, richest, balance);
+  if (difficulty === 'facile') {
+    // Conserva una piccola riserva per ogni banco successivo.
+    return { limit: Math.min(balance - remaining, Math.round(7 * style)), pressure: 0 };
+  }
+
+  // Il montepremi finale includerà gli acquisti dei lotti ancora da vendere.
+  const projectedPot = view.pot + remaining * liquid;
+  const fairPrice = fraction * projectedPot;
+  if (difficulty === 'media') {
+    const reserve = remaining * Math.min(4, liquid * 0.35);
+    const averageOwned = (40 - (remaining + 1) * view.lot.length) / 4;
+    const finalChance = remaining === 0 && cards.length < averageOwned ? 1.35 : 1;
+    return { limit: Math.floor(Math.min(balance - reserve, fairPrice * style * finalChance)), pressure: 0 };
+  }
+
+  // Confronta acquisto e rinuncia: una parte del prezzo torna al compratore
+  // attraverso tutte le sue figure; se compra un rivale, cresce anche il banco.
+  const existingShare = cards.length / 40;
+  const rivalPrice = Math.min(richest, Math.max(view.bid, liquid));
+  const winningShare = existingShare + fraction;
+  const breakEven = (fairPrice - existingShare * rivalPrice) / (1 - winningShare);
+  const reserve = remaining ? Math.min(balance * 0.55, remaining * Math.min(4, liquid / 3)) : 0;
+  let limit = Math.floor(Math.min(balance - reserve, breakEven));
+  if (remaining <= 2 && rivals.length && view.minBid <= balance - reserve) {
+    const buyer = view.leader ?? view.players.findIndex((p,i) =>
+      i !== seat && !view.passed.includes(i) && p.balance === richest);
+    // Se il rilancio passa, il leader attuale paga la cifra già impegnata.
+    const otherPayment = view.leader === null ? Math.min(richest, liquid) : view.bid;
+    const passChance = firstPlaceIfBought(view, seat, buyer, otherPayment, liquid);
+    const bidChance = firstPlaceIfBought(view, seat, seat, view.minBid, liquid);
+    if (bidChance > passChance + 0.005) limit = Math.max(limit, view.minBid);
+    else if (passChance > bidChance + 0.005) limit = Math.min(limit, view.minBid - 1);
+  }
+  // Un salto vale il costo solo se esclude un compratore ancora attivo a
+  // meno del prezzo verosimile di aggiudicazione; la parità del saldo basta.
+  const pressure = Math.max(0, ...rivals.map(player => player.balance)
+    .filter(amount => amount >= view.minBid && amount <= Math.min(limit, liquid)));
+  return { limit, pressure };
 }
 
 export function chooseNpcAction(view) {
-  const { turn: seat, minBid } = view;
+  const { turn: seat, minBid, difficulty = 'media' } = view;
   if (view.phase !== 'auction' || !Number.isInteger(seat) || seat < 1 || seat > 3) return null;
-  const limit = bidLimit(view, seat);
-  if (minBid <= limit) {
-    const npcRngState = npcStatesByView.get(view);
-    const extra = minBid + 1 <= limit && npcRngState !== undefined ? extraBid(npcRngState) : 0;
-    return { type: 'bid', seat, amount: minBid + extra };
-  }
-  return { type: 'pass', seat };
+  const { limit, pressure } = auctionPlan(view, seat, difficulty);
+  if (minBid > limit) return { type: 'pass', seat };
+  const rng = npcStatesByView.get(view);
+  const extra = rng !== undefined && minBid < limit ? extraBid(rng) : 0;
+  return { type: 'bid', seat, amount: Math.max(minBid + extra, pressure) };
 }

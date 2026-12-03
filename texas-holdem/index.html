@@ -8,11 +8,11 @@
 <body>
 <main>
 <header class="mast"><div class="brand"><div class="suit" aria-hidden="true">♠</div><div><small>Poker · Torneo no-limit</small><h1>Texas Hold’em</h1></div></div>
-<nav aria-label="Sala"><a id="exit" href="../index.html">← Raccolta</a><button id="help">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuovo torneo" aria-label="Nuovo torneo">↻</button></nav></header>
+<nav aria-label="Sala"><a id="exit" href="../index.html">← Raccolta</a><button id="help">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuovo torneo" aria-label="Nuova partita">↻</button></nav></header>
 <div class="layout"><section class="table-wrap">
 <section id="arena" aria-label="Tavolo da poker a sei posti">
 <canvas id="scene" aria-hidden="true"></canvas>
-<div class="rail"><span id="round"></span><span id="blinds"></span></div>
+<div class="rail"><span id="round"></span><span id="level"></span><span id="blinds"></span></div>
 <div class="community"><div class="street" id="street"></div><div id="board" aria-label="Carte comuni"></div><div id="pot" aria-label="Piatto"><span class="pot-stack" aria-hidden="true"></span><span id="pot-value"></span></div><div id="pot-layers" aria-label="Piatti sul tavolo"></div></div>
 <section class="seat hero" id="seat-0"><span class="seat-name"></span><button class="cards" id="peek" aria-label="Consulta le tue carte"></button><span class="seat-detail"></span><span class="seat-wager" hidden></span></section>
 <section class="seat" id="seat-1"><span class="seat-name"></span><div class="cards"></div><span class="seat-detail"></span><span class="seat-wager" hidden></span></section>
@@ -36,6 +36,12 @@
 <h3>All-in e piatti</h3><p>Un all-in inferiore al rilancio minimo non costituisce un rilancio pieno. Per chi ha già parlato, uno o più rilanci corti riaprono il diritto di rilanciare quando l’aumento complessivo raggiunge un rilancio pieno. Ogni giocatore contende i piatti che ha coperto. Una quota senza avversario torna al proprietario.</p>
 <h3>Alla resa dei conti</h3><p>Vince la migliore combinazione di cinque carte fra le due private e le cinque comuni, anche usando solo il board. A parità si divide, assegnando le eventuali fiches indivisibili in senso orario a sinistra del mazziere. Chi ha passato tiene le carte coperte. Se resti senza fiches puoi seguire il torneo o cominciarne un altro.</p>
 <p>Tieni premuto sul tavolo durante un turno avversario per accelerare. Puoi tornare alla raccolta e riprendere dall’ultima mossa salvata sullo stesso browser.</p></dialog>
-<dialog id="confirm"><button class="close" aria-label="Annulla">×</button><small>Torneo no-limit</small><h2>Nuovo torneo?</h2><p>Il tavolo ripartirà con 100 fiches a testa. La sessione corrente verrà sostituita.</p><button class="close inline">Continua il torneo</button><button id="restart-yes">Ricomincia</button></dialog>
+<dialog id="confirm" aria-labelledby="lobby-title"><h2 id="lobby-title">Texas Hold’em</h2>
+<p id="saved-level" hidden></p><button id="resume" hidden>Riprendi</button><button id="new-match" hidden>Nuova partita</button>
+<fieldset id="levels"><legend>Difficoltà degli avversari</legend>
+<label><input type="radio" name="difficulty" value="facile"> Facile <span>Giocano soprattutto per valore.</span></label>
+<label><input type="radio" name="difficulty" value="media" checked> Media <span>Pesano posizione, stack e prezzo della chiamata.</span></label>
+<label><input type="radio" name="difficulty" value="difficile"> Difficile <span>Leggono le puntate e valutano ogni piatto conteso.</span></label>
+</fieldset><a id="lobby-exit">Torna alla raccolta</a><p id="lobby-notice" role="status"></p><p id="replace-warning" hidden>Iniziando sostituirai il torneo salvato.</p><button id="restart-yes">Inizia partita</button><button id="cancel-lobby" class="inline" hidden>Annulla</button></dialog>
 <div id="ghost" hidden aria-hidden="true"></div><script type="module" src="src/ui.js"></script>
 </body></html>

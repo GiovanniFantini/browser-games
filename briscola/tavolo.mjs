@@ -1,4 +1,4 @@
-import { cards, play, rankOrder, rematch, scores } from './partita.mjs';
+import { cards, newMatch, play, rankOrder, rematch, scores } from './partita.mjs';
 import { choose, vistaNpc } from './avversario.mjs';
 import { openSave } from './salvataggio.mjs';
 import {
@@ -12,6 +12,8 @@ const canvas = byId('table');
 const targets = byId('targets');
 const rules = byId('rules');
 const sound = byId('audio');
+const lobby = byId('lobby');
+let entered = false;
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
 const trickDuration = 1500;
 const drawDuration = 300;
@@ -43,7 +45,8 @@ for (const [id, [left, top]] of Object.entries(tableLabels)) {
 
 const save = await openSave(() => {
   cancelPresentation();
-  render();
+  if (!entered || lobby.open || !save.started) openLobby(save.started);
+  else render();
 });
 
 function unlockAudio() {
@@ -125,6 +128,7 @@ function target(label, position) {
 }
 
 function render() {
+  byId('level-label').textContent = 'Difficoltà ' + save.difficulty;
   const state = motion?.before ?? drawing?.table ?? save.state;
   const trick = motion?.trick;
   const { phase, turn, dealer, hands, stock, history } = state;
@@ -168,7 +172,7 @@ function render() {
     else {
       const deck = target('Mazzo per la rivincita', stockPlace);
       deck.className = 'rematch';
-      deck.addEventListener('click', startRematch);
+      deck.addEventListener('click', () => openLobby(false));
     }
   } else if (turn === 0 && !distribution && !drawing) {
     hands[0].forEach((id, index) => {
@@ -203,9 +207,9 @@ function render() {
   if (byId('status').textContent !== status) byId('status').textContent = status;
   paint();
   clearTimeout(timer);
-  if (!busy && active && gl && !gl.isContextLost() && !rules.open && turn === 1) {
+  if (entered && !lobby.open && !busy && active && gl && !gl.isContextLost() && !rules.open && turn === 1) {
     timer = setTimeout(() => {
-      const id = choose(vistaNpc(state));
+      const id = choose(vistaNpc(state), save.difficulty);
       void playCard(1, id, handPlace(1, hands[1].indexOf(id), hands[1].length));
     }, reducedMotion.matches ? 35 : 350);
   }
@@ -399,7 +403,7 @@ for (const name of ['pointercancel', 'lostpointercapture']) {
 }
 
 async function playCard(seat, id, from) {
-  if (busy || !active || !gl || gl.isContextLost() || rules.open) return;
+  if (!entered || lobby.open || busy || !active || !gl || gl.isContextLost() || rules.open) return;
   const before = save.state;
   const token = generation;
   busy = true;
@@ -470,22 +474,60 @@ async function playCard(seat, id, from) {
   animation = requestAnimationFrame(frame);
 }
 
-async function startRematch() {
-  if (busy) return;
-  const token = generation;
-  busy = true;
-  const committed = await save.change(rematch);
-  if (token !== generation) return;
-  if (committed) {
-    stopCounting();
-    disposeScene();
-    contact(212);
-    presentDeal();
-  } else {
-    busy = false;
-    render();
-  }
+function openLobby(resume) {
+  cancelPresentation();
+  byId('saved-menu').hidden = !resume;
+  byId('levels').hidden = resume;
+  byId('saved-level').textContent = 'Smazzata salvata · Difficoltà ' + save.difficulty;
+  byId('replace-warning').hidden = !save.started;
+  byId('cancel-start').hidden = !save.started;
+  byId('levels').elements.difficulty.value = save.difficulty;
+  if (!lobby.open) lobby.showModal();
 }
+function enter() {
+  entered = true;
+  lobby.close();
+  byId('level-label').textContent = 'Difficoltà ' + save.difficulty;
+}
+byId('new-game').addEventListener('click', () => openLobby(false));
+byId('replace').addEventListener('click', () => openLobby(false));
+byId('resume').addEventListener('click', async () => {
+  const token = generation;
+  const resumed = await save.resume();
+  if (token !== generation) return;
+  if (!resumed) { openLobby(false); return; }
+  enter();
+  render();
+});
+function cancelStart() {
+  if (entered && save.started) { enter(); render(); }
+  else if (save.started) openLobby(true);
+}
+byId('cancel-start').addEventListener('click', cancelStart);
+// Repeated native dismissals may produce a non-cancelable cancel event.
+lobby.addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  event.stopPropagation();
+  const dialog = event.currentTarget;
+  if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+});
+lobby.addEventListener('cancel', event => { event.preventDefault(); cancelStart(); });
+byId('levels').addEventListener('submit', async event => {
+  event.preventDefault();
+  if (busy) return;
+  busy = true;
+  const token = generation;
+  const level = byId('levels').elements.difficulty.value;
+  const committed = await save.change(state => state.phase === 'finita'
+    ? rematch(state) : newMatch(crypto.getRandomValues(new Uint32Array(1))[0]), level);
+  if (token !== generation) return;
+  busy = false;
+  if (!committed) return;
+  enter();
+  disposeScene();
+  presentDeal();
+});
 
 reducedMotion.addEventListener('change', () => {
   if (reducedMotion.matches) releaseHold();
@@ -533,5 +575,4 @@ addEventListener('pageshow', async event => {
   render();
 });
 new ResizeObserver(paint).observe(canvas);
-if (save.initialDeal) presentDeal();
-else render();
+openLobby(save.started);

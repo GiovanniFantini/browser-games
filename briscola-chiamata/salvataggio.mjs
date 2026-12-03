@@ -5,9 +5,10 @@ export const backupKey = key + '.backup';
 const schema = 'briscola-chiamata';
 const version = 1;
 const memoryMessage = 'Memoria locale indisponibile. Le mosse restano in questa scheda fino alla ricarica.';
-const fresh = () => ({ seed: crypto.getRandomValues(new Uint32Array(1))[0], commands: [] });
+const levels = ['facile', 'media', 'difficile'];
+const fresh = (difficulty = 'media') => ({ difficulty, seed: crypto.getRandomValues(new Uint32Array(1))[0], commands: [] });
 const inRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
-const encode = ({ seed, commands }) => JSON.stringify({ schema, version, seed, commands });
+const encode = ({ seed, commands, difficulty }) => JSON.stringify({ schema, version, seed, commands, difficulty });
 
 async function fingerprint(raw) {
   const buffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
@@ -49,7 +50,9 @@ function decode(raw) {
   if (data.version > version) return { future: true };
   if (![0, version].includes(data.version) || !inRange(data.seed, 0, 0xffffffff) ||
       !Array.isArray(data.commands)) return {};
-  const log = { seed: data.seed, commands: [] };
+  const difficulty = data.difficulty === undefined ? 'media' : data.difficulty;
+  if (!levels.includes(difficulty)) return {};
+  const log = { seed: data.seed, commands: [], difficulty };
   let state = newSession(log.seed);
   for (const entry of data.commands) {
     const item = command(entry?.seat, entry?.action);
@@ -62,10 +65,11 @@ function decode(raw) {
   return { state, log, canonical: encode(log) };
 }
 
-export async function openTable(onChange = () => {}) {
+export async function openTable(onChange = () => {}, { lobby = false } = {}) {
   let state, log, canonical, observed;
   let message = '';
   let detached = false;
+  let saved = false;
   let locks;
   let receipts, lastReceipt;
   const receiptURL = new URL('/.briscola-chiamata-revisione', location.href).href;
@@ -82,8 +86,8 @@ export async function openTable(onChange = () => {}) {
     }
   }
 
-  function start() {
-    const initial = fresh();
+  function start(difficulty) {
+    const initial = fresh(difficulty);
     install({ log: initial, state: newSession(initial.seed), canonical: encode(initial) });
   }
 
@@ -114,6 +118,7 @@ export async function openTable(onChange = () => {}) {
     const valid = latest.state ? latest : spare;
     const cleared = observed && main === null && backup === null;
     observed = { main, backup, good: valid.canonical };
+    saved = Boolean(valid.state);
     if (valid.state) install(valid);
     else if (!state || !(latest.future || spare.future)) start();
 
@@ -126,10 +131,10 @@ export async function openTable(onChange = () => {}) {
       return;
     }
     message = '';
-    if (cleared) message = 'Memoria svuotata. È iniziata una nuova sessione.';
+    if (cleared) message = lobby ? 'Memoria svuotata. Scegli come iniziare.' : 'Memoria svuotata. È iniziata una nuova sessione.';
     else if (!latest.state && spare.state) message = 'Sessione ripristinata dalla copia di riserva.';
-    else if (!valid.state && (main !== null || backup !== null)) message = 'Salvataggio illeggibile. È iniziata una nuova sessione.';
-    if (main !== canonical || !spare.state) write();
+    else if (!valid.state && (main !== null || backup !== null)) message = lobby ? 'Salvataggio illeggibile. Scegli come iniziare.' : 'Salvataggio illeggibile. È iniziata una nuova sessione.';
+    if ((valid.state || !lobby) && (main !== canonical || !spare.state)) write();
   }
 
   async function transaction(task, notify = true) {
@@ -172,7 +177,7 @@ export async function openTable(onChange = () => {}) {
           const previous = observed?.main;
           const result = run();
           lastReceipt = receipt;
-          if (!detached && previous !== observed.main) {
+          if (!detached && observed.main != null && previous !== observed.main) {
             try {
               const digest = await fingerprint(observed.main);
               if (digest !== receipt) await receipts.put(receiptURL, new Response(digest));
@@ -203,6 +208,17 @@ export async function openTable(onChange = () => {}) {
   addEventListener('pageshow', event => { if (event.persisted) void refresh(); });
   return {
     get state() { return state; },
+    get difficulty() { return log.difficulty; },
+    get saved() { return saved; },
+    restart(difficulty, expectedState) {
+      return transaction(() => {
+        if (state !== expectedState || !levels.includes(difficulty)) return false;
+        start(difficulty);
+        saved = true;
+        write();
+        return true;
+      });
+    },
     get message() { return message; },
     refresh,
     act(seat, action, expectedState) {
@@ -212,8 +228,8 @@ export async function openTable(onChange = () => {}) {
         const next = apply(state, seat, item.action);
         if (next === state) return false;
         // Il next finale del motore v1 usa lo stato corrente del generatore come nuovo seed.
-        log = state.phase === 'finished' ? { seed: state.rng, commands: [] }
-          : { seed: log.seed, commands: [...log.commands, item] };
+        log = state.phase === 'finished' ? { seed: state.rng, commands: [], difficulty: log.difficulty }
+          : { ...log, commands: [...log.commands, item] };
         canonical = encode(log);
         state = next;
         if (seat === 0 && !detached) message = '';

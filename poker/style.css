@@ -43,3 +43,5 @@ dialog{max-width:min(610px,94vw);max-height:84vh;overflow:auto;color:var(--ivory
 #exchange-group { display: grid; justify-items: center; }
 #exchange-group[hidden] { display: none; }
 .playing-card:hover:not(:disabled) img { box-shadow: 0 0 0 2px #f9cc75, 0 5px 12px #1e0a1499; }
+
+#confirm fieldset{border:0;padding:0;margin:0 0 1.2rem}#confirm legend{margin-bottom:.65em}#confirm label{display:block;padding:.45em 0;cursor:pointer}#confirm label small{display:block;margin-left:1.75rem;color:#deccc1}#confirm [hidden]{display:none}#confirm button{margin:.25rem}

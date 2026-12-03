@@ -13,7 +13,7 @@
     <header class="mast">
       <a id="exit" href="../index.html">← Raccolta</a>
       <div class="brand"><div class="brand-seal" aria-hidden="true">7½</div><div><small>Il tavolo dell’osteria</small><h1>Sette e mezzo</h1></div></div>
-      <nav aria-label="Oggetti del tavolo"><button id="book">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuova sessione" aria-label="Nuova sessione">↻</button></nav>
+      <nav aria-label="Oggetti del tavolo"><button id="book">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuova partita" aria-label="Nuova partita">↻</button></nav>
     </header>
     <div class="layout">
       <section id="arena" aria-label="Il banco e i tre avventori">
@@ -54,7 +54,15 @@
     <h3>Il banco paga</h3><p>Il banco vince le parità. Una vittoria paga altrettanto oltre alla restituzione della posta. Un sette naturale e una figura naturale dello stesso seme nelle prime due carte fanno un reale. Un reale vincente paga il doppio oltre alla restituzione della posta. Scegli «Regola una posta» per effettuare un pagamento alla volta. Il banco passa a ogni giro al successivo avversario con almeno due gettoni.</p>
     <p>Il mazzo viene rimescolato a ogni giro. La sessione termina dopo otto giri, quando non puoi più puntare o manca un banco che possa coprire la posta minima. Il libretto mette in pausa le mosse automatiche. La sessione riprende dall’ultima azione confermata.</p>
   </dialog>
-  <dialog id="confirm"><button class="close" aria-label="Annulla">×</button><h2>Riaprire il banco?</h2><p>La sessione attuale sarà sostituita da una nuova con 40 gettoni per posto.</p><div class="dialog-actions"><button class="close">Continua la sessione</button><button id="restart-yes">Nuova sessione</button></div></dialog>
+  <dialog id="confirm" aria-labelledby="lobby-title"><h2 id="lobby-title">Sette e mezzo</h2>
+    <div id="saved-menu"><p id="saved-level"></p><button id="resume">Riprendi</button> <button id="replace">Nuova partita</button></div>
+    <div id="level-menu"><fieldset><legend>Scegli la difficoltà</legend>
+      <label><input type="radio" name="difficulty" value="facile"> Facile <small>Gli avventori puntano a sei punti e mezzo e poi si fermano.</small></label>
+      <label><input type="radio" name="difficulty" value="media" checked> Media <small>Confrontano il rischio di pescare con il vantaggio del banco sulla parità.</small></label>
+      <label><input type="radio" name="difficulty" value="difficile"> Difficile <small>Calcolano una seconda pesca e il banco pesa tutte le poste aperte.</small></label>
+    </fieldset><p id="replace-warning">La nuova partita sostituirà quella salvata.</p>
+    <button id="restart-yes">Inizia partita</button> <button id="cancel-start">Continua la sessione</button></div>
+    <p id="lobby-notice" role="status"></p><a id="lobby-exit">Raccolta</a></dialog>
   <div id="ghost" hidden aria-hidden="true"></div><div id="demo" hidden aria-hidden="true">☞</div>
   <script type="module" src="src/ui.js"></script>
 </body>

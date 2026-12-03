@@ -166,3 +166,9 @@ body { background:radial-gradient(ellipse at 38% 0%,#263d36,transparent 58%),#10
 .hand-card { width:min(11.9%,11.2vh); }
 #role:not(:empty) { display:inline-block; padding:4px 8px; color:#ffedc3; border:1px solid #a19169; border-radius:3px; }
 @media(max-width:740px) { .brand h1{font-size:21px;} .seat-plaque{min-width:45px;padding:3px 6px;font-size:12px;} #contract-ticket{top:1%;padding:2px 4px;gap:3px;} #contract-ticket img{width:18px;height:18px;} .ticket-caption small{display:none;} .ticket-caption strong,.ticket-points{font-size:10px;} .played{width:min(7vw,47px);} }
+
+#lobby button { cursor:pointer; padding:8px 14px; border:1px solid #827356; background:#fff8e9; border-radius:4px; color:#26352e; }
+#lobby fieldset { border:0; padding:0; margin:0 0 16px; }
+#lobby legend { margin-bottom:12px; }
+#lobby label { display:block; padding:6px 0; cursor:pointer; }
+#lobby small { display:block; margin:3px 0 2px 25px; }

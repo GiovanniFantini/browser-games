@@ -60,7 +60,7 @@ function safeLead(id, unknown, count, trump) {
   return probability;
 }
 
-export function choose(view) {
+function medium(view) {
   if (view.hand.length < 2) return view.hand[0];
   const trump = view.trump.seme;
   const seen = new Set([...view.hand, ...view.played.flat(), view.lead]);
@@ -87,4 +87,121 @@ export function choose(view) {
     // resta in mano. Un'uscita ormai franca può metterne al sicuro i punti.
     return (2 * safe - 1) * (points + drawAdvantage) + safe * 2.5 - cost;
   }).id;
+}
+
+function easy(view) {
+  const trump = view.trump.seme;
+  return best(view.hand, id => {
+    const cost = reserve(id, trump);
+    if (!view.lead) return -cost;
+    const gain = cards[view.lead].points + cards[id].points;
+    return (winner(view.lead, id, trump) ? gain + 0.3 : 0) - cost;
+  }).id;
+}
+
+// La stima tiene conto dei punti ancora catturabili da una briscola e
+// della possibilità che un carico fuori seme esca ancora perdente.
+function reserveTable(pack, trump) {
+  const strongest = {};
+  for (const id of pack) {
+    const { suit, strength } = cards[id];
+    strongest[suit] = Math.max(strongest[suit] || 0, strength);
+  }
+  const value = {};
+  for (const id of deck) {
+    const c = cards[id];
+    value[id] = c.suit === trump ? 7 + c.points * 1.25 + c.strength * .22 :
+      c.points * ((strongest[c.suit] || 0) <= c.strength ? .77 : .32);
+  }
+  return value;
+}
+
+function nextTrick(leaders, responders, trump, values) {
+  function potential(hand) {
+    const total = hand.reduce((sum,id) => sum + values[id], 0);
+    const trumps = hand.filter(id => cards[id].suit === trump).length;
+    return total - Math.max(0,trumps-1)*1.4;
+  }
+  function cost(hand,id) {
+    const anotherTrump = cards[id].suit === trump && hand.some(c=>c!==id && cards[c].suit===trump);
+    return values[id] - (anotherTrump ? 1.4 : 0);
+  }
+  const leaderCosts = leaders.map(id=>cost(leaders,id));
+  const replyCosts = responders.map(id=>cost(responders,id));
+  let bestLead = -Infinity;
+  for (const [i,lead] of leaders.entries()) {
+    let worstReply = Infinity;
+    for (const [j,reply] of responders.entries()) {
+      const points = cards[lead].points + cards[reply].points;
+      const swing = winner(lead,reply,trump) ? -points : points;
+      worstReply = Math.min(worstReply, swing - leaderCosts[i] + replyCosts[j]);
+    }
+    bestLead = Math.max(bestLead,worstReply);
+  }
+  return bestLead + potential(leaders) - potential(responders);
+}
+
+function hard(view) {
+  if (view.hand.length < 2 || !view.stockCount) return medium(view);
+  const trump = view.trump.seme;
+  const seen = new Set([...view.hand, ...view.played.flat(), view.lead, view.trump.carta]);
+  const unknown = deck.filter(id => !seen.has(id));
+  if (view.lead && view.points[1] < 61) {
+    const closes = view.hand.filter(id => winner(view.lead, id, trump) &&
+      view.points[1] + cards[view.lead].points + cards[id].points >= 61);
+    if (closes.length) return best(closes,id => -reserve(id,trump)).id;
+  }
+  const totals = view.hand.map(() => 0);
+  const opponentCount = view.handCounts[0];
+  const finalDraw = view.stockCount === 2;
+  const sampleCount = finalDraw ? unknown.length : 24;
+  let seed = 27739;
+  for (const id of seen) if (id) seed = (Math.imul(seed, 31) + deck.indexOf(id)) >>> 0;
+  const shuffle = pack => {
+    for (let i=pack.length-1;i>0;i--) {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      const j = Math.floor(seed / 4294967296 * (i+1));
+      [pack[i],pack[j]] = [pack[j],pack[i]];
+    }
+    return pack;
+  };
+  const margin = view.points[1] - view.points[0];
+  for (let sample=0;sample<sampleCount;sample++) {
+    // All'ultima pesca si provano tutte le identità della coperta, una volta
+    // ciascuna. Prima si campiona solo dall'insieme pubblico delle ignote.
+    const pack = finalDraw ? [...unknown.filter((_, i) => i !== sample), unknown[sample], view.trump.carta]
+      : [...shuffle([...unknown]), view.trump.carta];
+    const rival = pack.slice(0, opponentCount);
+    const stock = pack.slice(opponentCount);
+    const values = finalDraw ? null : reserveTable(stock.slice(2), trump);
+    for (const [i,id] of view.hand.entries()) {
+      const afterPlay = view.hand.filter(c => c !== id);
+      function outcome(reply) {
+        const won = view.lead ? winner(view.lead, id, trump) : !winner(id, reply, trump);
+        const stake = cards[id].points + cards[view.lead || reply].points;
+        const mine = [...afterPlay, stock[won ? 0 : 1]];
+        const theirs = [...(view.lead ? rival : rival.filter(c => c !== reply)), stock[won ? 1 : 0]];
+        const signed = won ? stake : -stake;
+        if (finalDraw) {
+          const future = won ? endgame(mine, theirs, null, trump).score : -endgame(theirs, mine, null, trump).score;
+          return 48 * Math.sign(margin + signed + future) + signed + future;
+        }
+        if (won && view.points[1] < 61 && view.points[1] + stake >= 61) return 80 + stake;
+        if (!won && view.points[0] < 61 && view.points[0] + stake >= 61) return -80 - stake;
+        // La prossima presa viene valutata con la miglior risposta avversaria.
+        const leaders = won ? mine : theirs;
+        const responders = won ? theirs : mine;
+        const next = nextTrick(leaders, responders, trump, values);
+        return signed + (won ? next : -next);
+      }
+      totals[i] += view.lead ? outcome(null) : Math.min(...rival.map(outcome));
+    }
+  }
+  return view.hand[totals.indexOf(Math.max(...totals))];
+}
+
+export function choose(view, difficulty = 'media') {
+  if (difficulty === 'facile') return easy(view);
+  if (difficulty === 'difficile') return hard(view);
+  return medium(view);
 }

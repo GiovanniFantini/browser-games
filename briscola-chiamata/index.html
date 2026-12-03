@@ -17,6 +17,7 @@
         <div><p class="eyebrow">Il socio nascosto</p><h1>Briscola chiamata</h1></div>
       </div>
       <div class="tools">
+        <button id="new-session" type="button" aria-haspopup="dialog">Nuova partita</button>
         <button id="book" type="button" aria-haspopup="dialog"><i class="book-icon" aria-hidden="true"></i>Regole</button>
         <button id="audio" type="button" aria-label="Silenzia audio" aria-pressed="false" title="Silenzia audio"><span class="audio-icon" aria-hidden="true"><i></i><i></i><i></i><i></i></span></button>
       </div>
@@ -25,7 +26,7 @@
       <div class="left-column">
         <section id="arena" aria-label="Cinque posti in senso orario">
           <canvas id="table" aria-hidden="true"></canvas>
-          <div class="table-meta"><span id="hand-number"></span><span id="direction">↻ Senso orario</span></div>
+          <div class="table-meta"><span id="hand-number"></span><span id="level-label"></span><span id="direction">↻ Senso orario</span></div>
           <div id="contract-ticket" hidden></div>
           <div id="seats"></div>
           <div id="drop-zone" aria-label="Centro del panno, destinazione di carte e gettoni">
@@ -64,6 +65,18 @@
     </div>
     <p id="notice" role="status"></p>
   </main>
+  <dialog id="lobby" aria-labelledby="lobby-title">
+    <h2 id="lobby-title">Briscola chiamata</h2>
+    <p id="lobby-notice" role="status"></p>
+    <div id="saved-game"><p id="saved-level"></p><button id="resume">Riprendi</button> <button id="replace">Nuova partita</button></div>
+    <form id="levels"><fieldset><legend>Difficoltà degli avversari</legend>
+      <label><input type="radio" name="difficulty" value="facile"> Facile <small>Chiama sul seme lungo e gioca per la presa.</small></label>
+      <label><input type="radio" name="difficulty" value="media" checked> Media <small>Stima il contratto e protegge i carichi della squadra.</small></label>
+      <label><input type="radio" name="difficulty" value="difficile"> Difficile <small>Legge le giocate pubbliche e prepara il finale con il socio.</small></label>
+      </fieldset><p id="replace-note" hidden>Iniziando sostituirai la partita salvata.</p>
+      <button type="submit">Inizia partita</button> <button type="button" id="cancel-start">Annulla</button>
+    </form>
+  </dialog>
   <dialog id="rules" aria-labelledby="rules-title">
     <form method="dialog"><button class="close" aria-label="Chiudi le regole">×</button></form>
     <p class="eyebrow">Libretto del circolo</p>

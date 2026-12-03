@@ -14,6 +14,13 @@
   const saveKey = 'scala-40:leggio:' + (explicitSeed ?? 'corrente');
   const backupKey = saveKey + ':copia';
   const saved = example ? null : readRack();
+  const hasSave = Boolean(saved?.round || saved?.order);
+  let entered = example;
+  let difficulty = ['facile','media','difficile'].includes(saved?.difficulty) ? saved.difficulty : 'media';
+  const lobby = document.querySelector('#lobby');
+  const selectLevel = document.querySelector('#configura-partita');
+  const resumePanel = document.querySelector('#partita-salvata');
+  const cancel = document.querySelector('#annulla-partita');
   const randomSeed = () => crypto.getRandomValues(new Uint32Array(1))[0];
   let seed = example ? null : explicitSeed ?? saved?.seed ?? randomSeed();
   let round = example ? null : saved?.round ?? ScalaDeal.begin(seed);
@@ -139,7 +146,7 @@
           if (state.version === 1 && Array.isArray(state.order)) return { ...state, notice };
           if (state.version === 2 || state.version === 3) {
             const round = ScalaDeal.restore(state);
-            if (round) return { seed: state.seed, round, notice };
+            if (round) return { seed: state.seed, round, notice, difficulty: state.difficulty };
           }
         }
       } catch {
@@ -163,7 +170,7 @@
     try {
       const state = full || round.match || saved?.round || round.phase !== 'draw' || round.completed.length ? ScalaDeal.save(round, seed)
         : { version: 1, seed, order: hand.map(card => card.id) };
-      const json = JSON.stringify(state);
+      const json = JSON.stringify({ ...state, difficulty });
       if (state.version >= 2) sessionStorage.setItem(backupKey, json);
       sessionStorage.setItem(saveKey, json);
       return true;
@@ -236,13 +243,12 @@
     scoreTitle.focus({ preventScroll: true });
   }
 
-  function changeDeal(event) {
-    event.preventDefault();
-    if (scorecard.hidden || event.currentTarget.hidden) return;
-    const continuing = event.currentTarget === nextDeal;
+  function changeDeal(continuing) {
     if (!continuing) seed = explicitSeed ?? randomSeed();
     const next = continuing ? ScalaDeal.nextRound(round) : ScalaDeal.begin(seed);
     if (!next) return;
+    clearTimeout(opponentTimer);
+    opponentTimer = opponentTurn = opponentAction = undefined;
     round = next;
     hand = round.hands[0];
     opponentPress = undefined;
@@ -259,8 +265,14 @@
     scheduleOpponent();
   }
 
-  nextDeal.addEventListener('click', changeDeal);
-  rematch.addEventListener('click', changeDeal);
+  nextDeal.addEventListener('click', event => {
+    event.preventDefault();
+    if (!scorecard.hidden && !nextDeal.hidden) changeDeal(true);
+  });
+  rematch.addEventListener('click', event => {
+    event.preventDefault();
+    if (!scorecard.hidden && !rematch.hidden) showLobby(false);
+  });
 
   function cardX(index) {
     return (width - rack.w - rack.pitch * (rackCards.length - 1)) / 2 + rack.pitch * index;
@@ -385,7 +397,7 @@
   function playOpponent() {
     opponentTimer = undefined;
     if (!resources || gl.isContextLost()) return;
-    opponentTurn ??= ScalaOpponents.turn(round);
+    opponentTurn ??= ScalaOpponents.turn(round, difficulty);
     const seat = round.seat;
     const label = seatLabels[seat - 1].textContent;
     const handBefore = round.hands[seat].slice();
@@ -420,6 +432,12 @@
       presentOpponent(`${label} raccoglie dal pozzo.${notice}`, 510, 340, [
         { card, from: { ...discardCardArea, angle: -.05 }, to: pickup, sprite: face(card) },
       ], { meldsBefore, handBefore, next: lay, keepCard: true });
+    } else if (action.type === 'replace') {
+      const prior = layoutMelds(meldsBefore);
+      const oldJoker = meldCardArea(action.source, action.index, prior);
+      const origin = card => card === action.joker ? oldJoker : fromHand(card);
+      const moves = opponentMeldMoves([...action.cards, action.joker], origin, action.joker);
+      presentOpponent(`${label} sostituisce e riusa il jolly.${notice}`, 640, 420, moves, { meldsBefore, handBefore });
     } else if (action.type === 'discard') {
       const { card } = action;
       const message = `${label} ha scartato ${name(card)}.`;
@@ -1565,6 +1583,7 @@
   }
 
   function start() {
+    if (!entered) return;
     try {
       gl = canvas.getContext('webgl', { alpha: true, antialias: false, depth: false });
       if (!gl) {
@@ -1679,21 +1698,62 @@
       },
     };
   }
-  if (example) {
-    document.querySelector('#scene-title').textContent = 'Anteprima del tavolo';
-    document.querySelector('#scene-description').textContent =
-      'Tre avversari con carte coperte, tre combinazioni sul panno e quattordici carte di esempio sul leggio.';
-  } else {
-    restoreRack();
-    const advanced = ScalaDeal.advanceTurn(round);
-    const needsSave = advanced || (!saved?.round && !saved?.order);
-    const notice = needsSave && !writeRack() ? 'Il browser non può salvare il turno.' : saved?.notice;
+  function showLobby(resume) {
+    resumePanel.hidden = !resume;
+    selectLevel.hidden = resume;
+    cancel.hidden = !hasSave && !entered;
+    selectLevel.elements.difficulty.value = difficulty;
+    document.querySelector('#stato-salvato').textContent = 'Partita salvata · ' + difficulty[0].toUpperCase() + difficulty.slice(1);
+    if (!lobby.open) lobby.showModal();
+  }
+  document.querySelector('#nuova').addEventListener('click', () => showLobby(false));
+  document.querySelector('#riprendi').addEventListener('click', () => {
+    entered = true;
+    lobby.close();
+    initialize(true);
+  });
+  cancel.addEventListener('click', () => entered ? lobby.close() : showLobby(true));
+  // Repeated native dismissals may produce a non-cancelable cancel event.
+  lobby.addEventListener('keydown', event => {
+    if (event.key !== 'Escape') return;
+    event.preventDefault();
+    event.stopPropagation();
+    const dialog = event.currentTarget;
+    if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+  });
+  lobby.addEventListener('cancel', event => {
+    if (!entered) { event.preventDefault(); if (hasSave) showLobby(true); }
+  });
+  selectLevel.addEventListener('submit', event => {
+    event.preventDefault();
+    difficulty = selectLevel.elements.difficulty.value;
+    lobby.close();
+    if (entered) { changeDeal(false); return; }
+    entered = true;
+    seed = explicitSeed ?? randomSeed();
+    round = ScalaDeal.begin(seed);
+    hand = round.hands[0];
+    refreshRackCards();
+    initialize(false);
+  });
+  function initialize(resume) {
+    if (resume) restoreRack();
+    ScalaDeal.advanceTurn(round);
+    const notice = !writeRack() ? 'Il browser non può salvare il turno.' : resume ? saved?.notice : undefined;
     describeHand();
     showMeldJokers();
     turnHint.hidden = false;
     canvas.dataset.hand = '';
     updateTurn(notice);
     updateOpening();
+    start();
   }
-  start();
+  if (example) {
+    document.querySelector('#scene-title').textContent = 'Anteprima del tavolo';
+    document.querySelector('#scene-description').textContent =
+      'Tre avversari con carte coperte, tre combinazioni sul panno e quattordici carte di esempio sul leggio.';
+    start();
+  } else {
+    showLobby(hasSave);
+  }
 })();

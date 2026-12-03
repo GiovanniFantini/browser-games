@@ -3,7 +3,7 @@ import {cardName, cardImage, backImage} from './art.js';
 import {mountScene} from './scene.js';
 
 const $ = selector => document.querySelector(selector);
-const table = openTable();
+const table = openTable({deferStart:true});
 let scene = mountScene($('#scene'));
 let view = table.view();
 let prepared = 0;
@@ -235,6 +235,7 @@ function render(){
     $('#deck-back').src=backImage(sale?0:1);
     $('#deck-back').alt=sale?'Dorso del mazzo di vendita':'Dorso del mazzo delle estrazioni';
   }
+  setText('#active-level', 'Difficoltà '+view.difficulty);
   setText('#pot',view.pot);
   setText('#balance',view.players[0].balance+' gettoni');
   setText('#album-count',view.players[0].cards.length+' figure');
@@ -262,7 +263,7 @@ async function write(action,revision){
   if(writing)return null;
   writing=true;
   try{
-    const commit=()=>action.type==='restart'?table.restart(revision):table.act(action,revision);
+    const commit=()=>action.type==='restart'?table.restart(revision,action.difficulty):table.act(action,revision);
     const result=navigator.locks?await navigator.locks.request('mercante-in-fiera:write',commit):commit();
     return typeof result?.ok==='boolean'?result:{ok:true,view:table.view()};
   }catch(error){
@@ -302,6 +303,23 @@ function openDialog(dialog){
   stopHold();cancelDrag();
   if(!dialog.open)dialog.showModal();
 }
+let enteringTable = true;
+const levelLabel = level => level[0].toUpperCase()+level.slice(1);
+function showSetup(resume = false) {
+  const saved = table.hasSavedGame();
+  $('#saved-game').hidden = !(resume && saved);
+  $('#new-game').hidden = resume && saved;
+  $('#cancel-new').hidden = !saved;
+  $('#replace-warning').hidden = !saved;
+  $('#menu-exit').href = $('#exit').href;
+  setText('#saved-summary', 'Fiera salvata · '+levelLabel(view.difficulty)+' · Lotto '+view.lotNumber+' di '+view.totalLots);
+  document.querySelector('input[name=difficulty][value="'+view.difficulty+'"]').checked = true;
+  openDialog($('#restart'));
+}
+function resumeGame() {
+  enteringTable = false;
+  $('#restart').close();
+}
 function openAlbum(seat){
   const p=view.players[seat];
   setText('#inspect-label','Album del compratore');
@@ -340,7 +358,7 @@ function bid(amount, revision=view.revision){
 }
 function draw(){
   if(performance.now()-lastDrawTime<190)return;
-  if(view.phase==='finished'){openDialog($('#restart'));return;}
+  if(view.phase==='finished'){showSetup();return;}
   if(!['elimination','prizes'].includes(view.phase))return;
   lastDrawTime=performance.now();play({type:'next'});
 }
@@ -434,6 +452,7 @@ document.addEventListener('click',async e=>{
   const button=e.target.closest('button');
   if(!button||button.disabled)return;
   wakeAudio();
+  if(button.id==='cancel-new' && enteringTable){showSetup(true);return;}
   if(button.matches('.close,.close-back')){button.closest('dialog').close();return;}
   if(button.dataset.card!==undefined){
     const album=button.closest('[data-album]');
@@ -444,7 +463,9 @@ document.addEventListener('click',async e=>{
   if(button.dataset.denom){setPrepared(prepared+Number(button.dataset.denom));return;}
   switch(button.id){
     case 'book':openDialog($('#rules'));break;
-    case 'new':openDialog($('#restart'));break;
+    case 'new':showSetup();break;
+    case 'resume':resumeGame();break;
+    case 'choose-new':showSetup();break;
     case 'draw':draw();break;
     case 'audio':
       muted=!muted;
@@ -455,7 +476,7 @@ document.addEventListener('click',async e=>{
     case 'clear':setPrepared(0);break;
     case 'tray':bid(prepared);break;
     case 'pass':if(humanTurn())play({type:'pass',seat:0});break;
-    case 'restart-yes':$('#restart').close();play({type:'restart'});break;
+    case 'restart-yes':resumeGame();play({type:'restart', difficulty:document.querySelector('input[name=difficulty]:checked').value});break;
     case 'retry':{
       if(!pendingWrite)break;
       const {action,revision}=pendingWrite;
@@ -464,9 +485,18 @@ document.addEventListener('click',async e=>{
     }
   }
 });
+// Repeated native dismissals may produce a non-cancelable cancel event.
+document.getElementById('restart').addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  event.stopPropagation();
+  const dialog = event.currentTarget;
+  if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+});
 document.querySelectorAll('dialog').forEach(dialog=>{
+  dialog.addEventListener('cancel',e=>{if(enteringTable && dialog.id==='restart')e.preventDefault();});
   dialog.addEventListener('close',schedule);
-  dialog.addEventListener('click',e=>{if(e.target===dialog){
+  dialog.addEventListener('click',e=>{if(e.target===dialog && !(enteringTable && dialog.id==='restart')){
     const r=dialog.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
   }});
@@ -480,6 +510,7 @@ function refresh(){
   if(result.changed){
     resetTransient();
     view=result.view;notice(result.notice||'Tavolo aggiornato dall’altra scheda.');render();
+    if(enteringTable || !table.hasSavedGame()){enteringTable=true;showSetup(true);}
   }else if(result.notice)notice(result.notice);
 }
 window.addEventListener('storage',e=>{if(e.key===null||e.key.startsWith('browser-games.mercante-in-fiera.'))refresh();});
@@ -495,7 +526,7 @@ window.addEventListener('pageshow',()=>{
   if(!closed)return;
   closed=false;scene=mountScene($('#scene'));refresh();render();
 });
-syncAudio();render();refresh();
+syncAudio();render();refresh();showSetup(true);
 function deliver(){
   if(matchMedia('(prefers-reduced-motion: reduce)').matches)return;
   const award=view.lastAward;

@@ -12,7 +12,7 @@
 <main class="fair">
   <header class="mast">
     <a id="exit" href="../index.html">← Raccolta</a>
-    <div class="brand"><div class="tent" aria-hidden="true"></div><div><small>L’asta illustrata</small><h1>Mercante in fiera</h1></div></div>
+    <div class="brand"><div class="tent" aria-hidden="true"></div><div><small id="active-level">L’asta illustrata</small><h1>Mercante in fiera</h1></div></div>
     <nav aria-label="Oggetti del banco">
       <button id="book" aria-haspopup="dialog">Regole</button>
       <button id="audio" aria-pressed="false">Suono</button>
@@ -77,7 +77,20 @@
   <p>Seleziona un compratore per sfogliare tutte le sue figure, poi scegli la carta che vuoi ingrandire. Tieni premuto il panno per accelerare gli avversari. Durante l’estrazione puoi tenere premuto il mazzo per voltare più carte. Il libretto e gli album mettono il tavolo in pausa. La partita si salva dopo ogni mossa.</p>
 </dialog>
 <dialog id="inspect" aria-labelledby="inspect-title"><button class="close" aria-label="Chiudi l’album">×</button><small id="inspect-label">Album delle figure</small><h2 id="inspect-title"></h2><div id="inspect-body"></div></dialog>
-<dialog id="restart" aria-labelledby="restart-title"><button class="close" aria-label="Annulla">×</button><small>Nuova partita</small><h2 id="restart-title">Riaprire la fiera?</h2><p>Una nuova distribuzione sostituirà la partita salvata.</p><div class="dialog-actions"><button class="close-back">Continua la fiera</button><button id="restart-yes">Distribuisci di nuovo</button></div></dialog>
+<dialog id="restart" aria-labelledby="restart-title">
+  <h2 id="restart-title">Mercante in fiera</h2>
+  <div id="saved-game" hidden><p id="saved-summary"></p><div class="dialog-actions"><button id="resume">Riprendi</button><button id="choose-new">Nuova partita</button></div></div>
+  <div id="new-game">
+    <fieldset><legend>Difficoltà dei compratori</legend>
+      <label><input type="radio" name="difficulty" value="facile"> Facile <small>I compratori rilanciano a piccoli passi con un limite personale.</small></label>
+      <label><input type="radio" name="difficulty" value="media" checked> Media <small>Il prezzo dipende dai saldi e dai lotti rimasti.</small></label>
+      <label><input type="radio" name="difficulty" value="difficile"> Difficile <small>I compratori valutano il montepremi finale e la liquidità dei rivali.</small></label>
+    </fieldset>
+    <p id="replace-warning" hidden>Iniziando una nuova fiera sostituirai quella salvata.</p>
+    <div class="dialog-actions"><button class="close-back" id="cancel-new">Annulla</button><button id="restart-yes">Inizia partita</button></div>
+  </div>
+  <a id="menu-exit">Torna alla raccolta</a>
+</dialog>
 <div id="ghost" hidden aria-hidden="true"></div>
 <script type="module" src="src/ui.js"></script>
 </body>

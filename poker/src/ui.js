@@ -2,7 +2,8 @@ import { openTable, chooseNpcAction } from './table.js';
 import { cardImage, backImage, cardName, mountScene } from './art.js';
 
 const $ = selector => document.querySelector(selector);
-const table = openTable();
+const table = openTable({ lobby: true });
+let entered = false;
 let view = table.view();
 let scene = mountScene($('#scene'));
 let chosen = new Set();
@@ -161,7 +162,7 @@ function render(){
   const {phase,turn,legal,result} = view;
   document.body.dataset.phase=phase;document.body.dataset.turn=turn??'';
   document.body.dataset.revision=view.revision;
-  set('#hand-number','Mano '+view.handNumber+' / 8');set('#phase',titles[phase]);
+  set('#hand-number','Mano '+view.handNumber+' / 8');set('#phase',titles[phase]+' · '+view.difficulty);
   set('#pot',view.pot);
   for(let i=0;i<4;i++)renderSeat(i);
   renderHand();wallet();
@@ -200,7 +201,7 @@ function report(){
 function openDialog(id){
   cancelGesture();clearTimeout(timer);$('#'+id).showModal();
 }
-function canSchedule(){return !closed&&!document.hidden&&!document.querySelector('dialog[open]')&&!retry;}
+function canSchedule(){return entered&&!closed&&!document.hidden&&!document.querySelector('dialog[open]')&&!retry;}
 function schedule(){
   clearTimeout(timer);
   if(!canSchedule()||view.turn===null||view.turn===0)return;
@@ -223,16 +224,20 @@ async function play(action,revision=view.revision){
   const old=view;
   let res;
   try {
-    const commit = ()=>action.type==='restart'?table.restart(revision):table.act(action,revision);
+    const commit = ()=>action.type==='restart'?table.restart(revision,action.difficulty):table.act(action,revision);
     res = navigator.locks ? await navigator.locks.request('poker-table-write',commit) : commit();
   } catch(error){res={ok:false,reason:'storage',message:error.message,view:table.view()};}
   finally{writing=false;}
   view=res.view;
+  if(!res.ok && action.type==='restart'){
+    retry=null;showLobby(!entered && table.saved);set('#lobby-error',res.message);return;
+  }
   if(!res.ok){
     if(res.reason==='stale')reset();
     else if(res.reason==='storage')retry={action,revision};
     set('#notice',res.message);render();return;
   }
+  if(action.type==='restart')entered=true;
   if(action.type==='restart'||action.type==='next')reset();
   draft=0;chosen.clear();armed=false;set('#notice','');
   sound(action.type);render();
@@ -361,7 +366,7 @@ $('#tray').addEventListener('wheel',e=>{
   if(!e.deltaY||!(view.legal.bet||view.legal.call))return;
   e.preventDefault();setDraft(Math.max(draft,view.players[0].roundBet)+(e.deltaY<0?1:-1));
 },{passive:false});
-function nextHand(){if(view.phase==='finished')openDialog('confirm');else if(view.legal.next)play({type:'next',seat:0});}
+function nextHand(){if(view.phase==='finished')showLobby(false);else if(view.legal.next)play({type:'next',seat:0});}
 function showGesture(){
   const a=view.legal.draw?$('#hand .playing-card'):view.legal.check?$('#felt'):$('#tray');
   const b=view.legal.draw?$('#exchange'):view.legal.check?$('#felt'):$('#pot-zone');
@@ -399,8 +404,11 @@ document.addEventListener('click',e=>{
     case 'deck':nextHand();break;
     case 'book':openDialog('rules');break;
     case 'details':report();break;
-    case 'restart':openDialog('confirm');break;
-    case 'restart-yes':$('#confirm').close();play({type:'restart',seat:0});break;
+    case 'restart':showLobby(false);break;
+    case 'new-match':showLobby(false);break;
+    case 'resume':entered=true;$('#confirm').close();render();break;
+    case 'cancel-lobby':if(entered)$('#confirm').close();else showLobby(true);break;
+    case 'restart-yes':retry=null;play({type:'restart',seat:0,difficulty:$('#confirm input:checked').value});break;
     case 'audio':muted=!muted;try{localStorage.setItem('poker-mute',muted?'1':'0');}catch{}if(!muted)wake();syncAudio();break;
     case 'show-gesture':showGesture();break;
     case 'retry':if(retry){const pending=retry;retry=null;play(pending.action,pending.revision);}break;
@@ -414,14 +422,14 @@ document.addEventListener('keydown',e=>{
 document.querySelectorAll('dialog').forEach(dialog=>{
   dialog.addEventListener('close',schedule);
   dialog.addEventListener('click',e=>{
-    if(e.target!==dialog)return;
+    if(e.target!==dialog || dialog.id==='confirm')return;
     const r=dialog.getBoundingClientRect();
     if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();
   });
 });
 function refresh(){
   const res=table.refresh();
-  if(res.changed){reset();view=res.view;set('#notice',res.notice||'Sessione aggiornata dall’altra scheda.');render();}
+  if(res.changed){reset();view=res.view;set('#notice',res.notice||'Sessione aggiornata dall’altra scheda.');render();if(!entered)showLobby(table.saved);}
   else if(res.notice)set('#notice',res.notice);
 }
 window.addEventListener('storage',e=>{if(e.key===null||e.key.startsWith('browser-games.poker.'))refresh();});
@@ -437,4 +445,24 @@ window.addEventListener('pageshow',()=>{
   if(!closed)return;
   closed=false;scene=mountScene($('#scene'));refresh();render();
 });
-syncAudio();render();refresh();
+function showLobby(resume){
+  clearTimeout(timer);
+  $('#saved-game').hidden=!resume;
+  $('#level-choice').hidden=resume;
+  $('#replace-warning').hidden=!table.saved;
+  $('#cancel-lobby').hidden=!entered&&!table.saved;
+  $('#confirm input[value="'+view.difficulty+'"]').checked=true;
+  set('#saved-level','Partita salvata · '+view.difficulty);
+  set('#lobby-error','');
+  if(!$('#confirm').open)openDialog('confirm');
+}
+// Repeated native dismissals may produce a non-cancelable cancel event.
+$('#confirm').addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  event.stopPropagation();
+  const dialog = event.currentTarget;
+  if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+});
+$('#confirm').addEventListener('cancel',e=>{if(!entered)e.preventDefault()});
+syncAudio();render();refresh();showLobby(table.saved);

@@ -176,3 +176,16 @@ dialog :focus-visible { outline-color: #784828; }
 table { border-collapse: collapse; width: 100%; text-align: left; }
 caption { text-align: left; margin-bottom: .35em; }
 th, td { padding: .15em .4em; border-bottom: 1px solid #d4bd92; }
+
+#lobby { width: min(440px, 90vw); padding: 1.4rem; }
+#lobby h2 { margin: 0 0 .45rem; }
+#lobby fieldset { border: 0; padding: 0; margin: .65rem 0 1rem; }
+#lobby legend { margin-bottom: .6rem; }
+#lobby label { display: block; padding: .5em; border-bottom: 1px solid #aa9875; cursor: pointer; }
+#lobby label:has(:checked) { background: #e8dcc5; }
+#lobby small { display: block; margin-left: 1.65rem; }
+#lobby button, #new-game { float: none; padding: .45em .8em; margin-right: .25em; }
+#lobby button[type=submit], #resume { color: #fff; background: #294d60; }
+#lobby::backdrop { background: #132430f8; }
+#new-game { border: 1px solid #ad9773; background: transparent; border-radius: 4px; }
+#level-label { font-size: .85em; }

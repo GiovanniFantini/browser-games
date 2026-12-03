@@ -302,6 +302,8 @@ const ScalaDeal = (() => {
       return false;
     }
     round.collected = round.discard.pop();
+    round.lastPickups ??= [null, null, null, null];
+    round.lastPickups[round.seat] = card.id;
     round.declaration = null;
     round.phase = 'discard';
     return true;
@@ -437,7 +439,9 @@ const ScalaDeal = (() => {
             })) return null;
       } else if (match !== undefined) return null;
       return { hands, stock, discard, melds, collected, declaration, phase, dealer, seat, active, opened, completed,
-        deckRandomState, ...(match ? { match } : {}) };
+        deckRandomState, ...(match ? { match } : {}),
+        ...(Array.isArray(state.lastPickups) && state.lastPickups.length === seatCount &&
+          state.lastPickups.every(id => id === null || canonical.has(id)) ? { lastPickups: state.lastPickups.slice() } : {}) };
     } catch {
       return null;
     }

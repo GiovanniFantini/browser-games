@@ -4,7 +4,9 @@ import { cardImage, cardName, backImage, mountScene } from './art.js';
 const $ = selector => document.querySelector(selector);
 const $$ = selector => Array.from(document.querySelectorAll(selector));
 const streets = {preflop:'Preflop',flop:'Flop',turn:'Turn',river:'River'};
-const table = openTable();
+const table = openTable({ lobby: true });
+$('#lobby-exit').href = $('#exit').href;
+let entered = false;
 let view = table.view();
 let scene = mountScene($('#scene'));
 let peek = false, watching = false, chosenSeat = null, draft = 0;
@@ -113,6 +115,7 @@ function panel() {
   return [streets[view.street],next.name+' ha la parola',place>1?'Sei al '+place+'° posto. Puoi seguire il torneo o cominciarne un altro.':'La decisione spetta a '+next.name+'. Tieni premuto sul tavolo per accelerare.'];
 }
 function render() {
+  txt('#level',view.difficulty);
   const legal=view.legal, human=view.players[0], marked=bestCards();
   Object.assign(document.body.dataset,{phase:view.phase,turn:String(view.turn),street:view.street,round:String(view.round),revision:String(view.revision)});
   renderBoard(marked); view.players.forEach(p=>renderSeat(p,marked));
@@ -231,9 +234,31 @@ function sound(type) {
   gain.gain.setValueAtTime(.035,now);gain.gain.exponentialRampToValueAtTime(.0001,now+.08);
   osc.connect(gain);gain.connect(audio.destination);osc.start();osc.stop(now+.09);osc.onended=()=>{osc.disconnect();gain.disconnect();};
 }
+function openLobby(resume = false){
+  clearTimeout(timer);
+  const dialog = $('#confirm'), saved = table.saved, choose = !(resume && saved);
+  txt('#lobby-notice',table.notice || '');
+  $('#resume').hidden = $('#new-match').hidden = choose;
+  $('#levels').hidden = $('#restart-yes').hidden = !choose;
+  $('#saved-level').hidden = choose;
+  txt('#saved-level','Torneo salvato · Difficoltà ' + view.difficulty);
+  $('#replace-warning').hidden = !(choose && saved);
+  $('#cancel-lobby').hidden = !choose || (!entered && !saved);
+  $('#levels input[value="' + view.difficulty + '"]').checked = true;
+  if (!dialog.open) dialog.showModal();
+}
+// Repeated native dismissals may produce a non-cancelable cancel event.
+$('#confirm').addEventListener('keydown', event => {
+  if (event.key !== 'Escape') return;
+  event.preventDefault();
+  event.stopPropagation();
+  const dialog = event.currentTarget;
+  if (dialog.dispatchEvent(new Event('cancel', { cancelable: true }))) dialog.close();
+});
+$('#confirm').addEventListener('cancel',e=>{ if (!entered) e.preventDefault(); });
 function schedule(){
   clearTimeout(timer);
-  if(paused||retry||busy||document.hidden||$('dialog[open]'))return;
+  if(!entered||paused||retry||busy||document.hidden||$('dialog[open]'))return;
   const npc=view.phase==='play'&&view.turn!==0;
   if(!npc&&!(view.legal.next&&watching&&view.players[0].place>1))return;
   const revision=view.revision,wait=fast||reduced()?65:430;
@@ -246,21 +271,26 @@ function schedule(){
 async function play(action, revision=view.revision) {
   if(paused||busy||retry)return;
   busy=true;clearTimeout(timer);endDemo();
-  const old=view,commit=()=>action.type==='restart'?table.restart(revision):table.act(action,revision);
+  const old=view,commit=()=>action.type==='restart'?table.restart(revision,action.difficulty):table.act(action,revision);
   let result;
   try {result=navigator.locks?await navigator.locks.request('texas-holdem-table-write',commit):commit();}
   catch(error){result={ok:false,view:table.view(),reason:'storage',message:error.message};}
   busy=false;view=result.view;
   if(!result.ok) {
-    if(result.reason==='storage')retry={action,revision};
+    if(result.reason==='storage' && action.type!=='restart')retry={action,revision};
+    if(action.type==='restart'){
+      if(result.reason==='stale')openLobby(true);
+      txt('#lobby-notice',result.message || 'Impossibile iniziare il torneo.');
+    }
     if(result.reason==='stale')draft=0;
     txt('#notice',result.message||'Mossa non disponibile.');render();schedule();return;
   }
   if(action.type==='restart') {
+    entered=true;$('#confirm').close();
     scene?.dispose();scene=mountScene($('#scene'));watching=false;animations.forEach(a=>a.cancel());
   }
   if(view.round!==old.round||action.type==='restart')peek=false;
-  chosenSeat=null;draft=0;txt('#notice','');sound(action.type);render();
+  chosenSeat=null;draft=0;txt('#notice',table.notice || '');sound(action.type);render();
   until=performance.now()+animateCards(action.type==='restart'?null:old);schedule();
 }
 function human(type) {
@@ -352,15 +382,18 @@ document.addEventListener('click',event=>{
   const id=button.id;
   if(['fold','check','call','raise','next'].includes(id)){
     if(event.detail>1)return;
-    if(id==='next'&&view.phase==='finished')$('#confirm').showModal();else human(id);
+    if(id==='next'&&view.phase==='finished')openLobby();else human(id);
   } else if(id==='peek') {if(view.showdown&&view.players[0].best){chosenSeat=0;render();}else consult();}
   else if(id==='draft'){if(view.legal.raise)changeDraft(-1);else{draft=0;render();}}
   else if(id==='clear'){draft=0;render();}
   else if(id==='allin')prepareAll();
   else if(id==='demo')demo();
   else if(id==='watch'){watching=!watching;render();schedule();}
-  else if(id==='help'||id==='restart'){clearTimeout(timer);endDemo();$(id==='help'?'#rules':'#confirm').showModal();}
-  else if(id==='restart-yes'){$('#confirm').close();play({type:'restart'});}
+  else if(id==='help'||id==='restart'){clearTimeout(timer);endDemo();if(id==='help')$('#rules').showModal();else openLobby();}
+  else if(id==='resume'){entered=true;$('#confirm').close();schedule();}
+  else if(id==='new-match')openLobby();
+  else if(id==='cancel-lobby'){if(entered)$('#confirm').close();else openLobby(true);}
+  else if(id==='restart-yes')play({type:'restart', difficulty:$('#levels input:checked').value});
   else if(button.classList.contains('close'))button.closest('dialog').close();
   else if(id==='retry'&&retry){const pending=retry;retry=null;play(pending.action,pending.revision);}
   else if(id==='audio'){muted=!muted;try{localStorage.setItem('texas-holdem-muted',muted?'1':'0');}catch{}if(!muted)enableAudio();render();}
@@ -370,6 +403,7 @@ function refresh(){
   if(paused||busy)return;
   const result=table.refresh();
   if(result.changed){view=result.view;draft=0;peek=false;retry=null;chosenSeat=null;closeGesture();endDemo();render();}
+  if(result.changed && !entered && $('#confirm').open)openLobby(true);
   if(result.notice||result.changed)txt('#notice',result.notice||'Tavolo aggiornato dall’altra scheda.');
   schedule();
 }
@@ -378,4 +412,4 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)clearTimeou
 window.addEventListener('focus',refresh);
 window.addEventListener('pagehide',()=>{paused=true;clearTimeout(timer);endDemo();closeGesture();animations.forEach(a=>a.cancel());scene?.dispose();scene=null;audio?.close().catch(()=>{});audio=null;});
 window.addEventListener('pageshow',()=>{paused=false;scene??=mountScene($('#scene'));refresh();});
-txt('#notice',table.notice||'');render();until=performance.now()+animateCards(null);schedule();
+txt('#notice',table.notice||'');render();openLobby(true);
