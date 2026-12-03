@@ -26,7 +26,7 @@ h1 { color: #294d3f; letter-spacing: -.05em; margin: 0; font: normal clamp(2.3re
 main { max-width: 1500px; margin: auto; padding: 12px clamp(8px, 2.3vw, 34px) 16px; }
 .zona-tavolo {
   position: relative;
-  container-type: inline-size;
+  container: zona / inline-size;
   margin: 0 auto;
   width: min(100%, max(700px, calc((100svh - 144px) * 1200 / 610)));
 }
@@ -201,15 +201,17 @@ main { max-width: 1500px; margin: auto; padding: 12px clamp(8px, 2.3vw, 34px) 16
 }
 .pile { color: #fff9e9; padding: 2px .5em; border-radius: 4px; background: #294738; }
 .pile[data-position="right"] { translate: -100% -50%; }
-.zona-tavolo:has(> .pannello-conteggio:not([hidden])) .pile {
-  width: max-content;
-  max-width: 100px;
-  white-space: normal;
-  text-align: center;
-}
-.zona-tavolo:has(> .pannello-conteggio:not([hidden])) .pile[data-position="right"] {
-  translate: -100% 3.8em;
-  text-align: right;
+@container zona (width > 700px) {
+  .zona-tavolo:has(> .pannello-conteggio:not([hidden])) .pile {
+    width: max-content;
+    max-width: 100px;
+    white-space: normal;
+    text-align: center;
+  }
+  .zona-tavolo:has(> .pannello-conteggio:not([hidden])) .pile[data-position="right"] {
+    translate: -100% 3.8em;
+    text-align: right;
+  }
 }
 .table-status {
   margin: 10px auto 0;
@@ -301,14 +303,14 @@ select {
   color: #fff0cf; background: #394d3e; border: 1px solid #c1a477; border-radius: .4rem;
   cursor: pointer; pointer-events: auto; }
 .pannello-conteggio .conteggio-smazzata { width: 100%; pointer-events: auto; }
-@container (max-width: 1200px) {
+@container zona (max-width: 1200px) {
   .pannello-conteggio[open] {
     top: 4%; left: auto; right: 17%; transform: none;
     width: min(52%, 540px); max-height: 92%; overflow: auto; pointer-events: auto;
   }
 }
 
-@container (max-width: 700px) {
+@container zona (max-width: 700px) {
   .segnapunti {
     position: static;
     margin-top: .5rem;
