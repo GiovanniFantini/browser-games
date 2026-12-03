@@ -88,7 +88,7 @@ function settle(state, showdown) {
       return { seat, cards, ...evaluateHand(cards) };
     });
   }
-  // Each ascending contribution level funds a distinct pot. Folded money stays in it.
+  // Folded money funds the pot, but only a change in eligible seats creates a side pot.
   const levels = [...new Set(state.players.map(p => p.contribution).filter(n => n > 0))].sort((a,b) => a - b);
   let previousLevel = 0;
   for (const level of levels) {
@@ -104,8 +104,10 @@ function settle(state, showdown) {
       continue;
     }
     // Dead chips with no live contributor in this band belong to the preceding live pot.
-    if (!eligible.length) {
-      result.pots.at(-1).amount += amount;
+    const previousPot = result.pots.at(-1);
+    // Eligible seats only disappear as the level rises, so equal counts mean equal sets.
+    if (!eligible.length || previousPot?.eligible.length === eligible.length) {
+      previousPot.amount += amount;
       continue;
     }
     result.pots.push({ amount, eligible });
