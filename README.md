@@ -1,22 +1,67 @@
 # BrowserGames
 
-[Scegli il gioco](https://giovannifantini.github.io/browser-games/) oppure apri [Time Defense](./time-defense/), un tower defense in cinque livelli nella saga dei dinosauri.
+Raccolta di browser game. Ogni gioco ha requisiti, stile visivo, dispositivi supportati e scelte tecniche propri.
 
-## NIGHT CIRCUIT: Neon Streets
+Sviluppo locale: C:\repos\browser-games
 
-Gioco di guida arcade 3D per browser desktop.
+Repository di riferimento: https://github.com/GiovanniFantini/browser-games
 
-[Apri NIGHT CIRCUIT](./guida/)
+## Stato
 
-WASD: guida. C: visuale. H: garage. G: mappa. Esc: pausa.
+È disponibile in locale la prima tappa giocabile di Dragon Ball: montagne, movimento di Goku, telecamera, incontro con Bulma e salvataggio automatico. La Saga di Pilaf completa deve ancora essere realizzata.
 
-Questo repository contiene il gioco compilato e gli asset generati per il progetto. Texture, modelli, font, icone, effetti sonori e musica sono originali e generati dal codice del progetto. Le licenze delle librerie runtime sono nella cartella licenses.
+Il primo gioco è Dragon Ball: Saga di Pilaf, un'avventura 3D single player per computer.
 
-I progressi vengono salvati nel browser. Per trasferirli da un altro indirizzo o PC usare Esporta e Importa salvataggio nel gioco.
+NIGHT CIRCUIT: Neon Streets è il secondo gioco della raccolta: guida arcade 3D notturna con auto e città originali. Le otto tappe comprendono guida, Old Docks con mappa/GPS/traffico, gare, tuning prestazioni ed estetico, garage, crediti, salvataggi e foto. Sono disponibili anche drift su circuito e discesa, drag manuale, sprint a tempo, sfide a distacco, torneo e fantasma. La carriera comprende reputazione, quattro rivali, sponsor, copertine, sblocchi e telefono; i quattro quartieri sono collegati fisicamente, con salite, tunnel, scorciatoie e collezionabili. La fase 8 aggiunge 51 auto di 12 costruttori, radio procedurali, pioggia/bloom, impostazioni, rimappatura e IT/EN. La fase 8 è completata e verificata localmente; le misure su GPU integrata restano da eseguire. La review iterativa Codex/Opus è conclusa con READY TO PROD per la build statica. Il [resoconto corrente e i limiti](games/night-circuit/docs/review-finale.md) sono nella documentazione del gioco.
 
-Revisione grafica aggiornata: cielo e materiali procedurali, illuminazione notturna, fumo, riflessi e 51 auto originali rigenerate. Il confronto visivo con il riferimento di Giovanni ha ottenuto il verdetto raggiunto da Opus tramite Claude Code locale.
+## Documentazione
 
-Aggiornamento del 17 novembre 2026: rendering ottimizzato conservando la grafica, correzioni a coppa, fantasma e personalizzazioni del tetto. Review conclusiva Codex e Opus: READY TO GO IN PROD e raggiunto. Sorgenti della build: c10cd11585aea0f4aff9b893748f5c1409876751.
+- [Istruzioni generali](AGENTS.md)
+- [Dragon Ball: presentazione e scelte tecniche](games/dragon-ball/README.md)
+- [Dragon Ball: istruzioni di sviluppo](games/dragon-ball/AGENTS.md)
+- [Dragon Ball: requisiti e percorso di realizzazione](games/dragon-ball/docs/requisiti.md)
+- [NIGHT CIRCUIT: avvio e controlli](games/night-circuit/README.md)
+- [NIGHT CIRCUIT: requisiti e roadmap](games/night-circuit/docs/requisiti.md)
 
-Aggiornamento del 18 novembre 2026: strade curve, diagonali e incroci a T, dislivelli reali e segnaletica nei quattro quartieri. Fix approvate da Opus per quote, GPS, traffico, tunnel, scorciatoie e record. I record della mappa precedente restano visibili separatamente nel garage; carriera e inventari vengono conservati. Sorgenti della build: ac1297d2d99cec61da855fa7b31e3671d1e7bf7f.
+## Organizzazione
 
+Ogni gioco vive in `games/<identificativo>/`, con codice, risorse e documentazione dedicati. La [home della raccolta](https://giovannifantini.github.io/browser-games/) è pubblica. Da due schede si aprono NIGHT CIRCUIT o Time Defense. La pagina e le copertine sono in collection/.
+
+Le istruzioni comuni appartengono al file `AGENTS.md` nella radice. Le scelte del singolo gioco appartengono alla sua cartella: motore o libreria grafica, linguaggio, stile, comandi, dispositivi, salvataggi, storia e requisiti di prestazione.
+
+Codice condiviso e strumenti comuni verranno introdotti quando esiste un utilizzo concreto in più giochi. Non è richiesto che tutti i giochi usino lo stesso motore.
+
+## Avvio locale
+
+Richiesto Node.js 22.12 o successivo. La verifica iniziale è stata eseguita con Node.js 24.20.0 e npm 11.19.0.
+
+Dalla radice del repository:
+
+```powershell
+npm --prefix games/dragon-ball ci
+npm run dev
+```
+
+Per NIGHT CIRCUIT:
+
+```powershell
+npm --prefix games/night-circuit ci
+npm run dev:night-circuit
+```
+
+Aprire l'indirizzo locale stampato da Vite, normalmente http://127.0.0.1:5173/.
+
+```powershell
+npm test
+npm run build
+```
+
+I comandi senza suffisso nella radice avviano e verificano il primo gioco. I comandi con suffisso `:night-circuit` operano sul secondo. Ogni gioco conserva le proprie dipendenze nella sua cartella.
+
+## Pubblicazione
+
+La build di Dragon Ball produce file statici in `games/dragon-ball/dist/`, senza backend. Il servizio di hosting resta da scegliere.
+
+NIGHT CIRCUIT è disponibile sulla [GitHub Pages pubblica](https://giovannifantini.github.io/browser-games/). Il selettore apre [NIGHT CIRCUIT](https://giovannifantini.github.io/browser-games/guida/) o [Time Defense](https://giovannifantini.github.io/browser-games/time-defense/). È disponibile anche su [Sites](https://night-circuit-neon-streets.weproject-6682.chatgpt.site), con accesso privato tramite account ChatGPT. I sorgenti sono nel branch codex/release-night-circuit del repository GitHub browser-games; dettagli e salvataggi fra PC sono nella [documentazione del gioco](games/night-circuit/docs/pubblicazione.md).
+
+Nessuna pipeline CI/CD è stata creata o modificata.
