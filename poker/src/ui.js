@@ -218,7 +218,7 @@ function reset(){
   document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
 }
 async function play(action,revision=view.revision){
-  if(retry)return;
+  if(retry || (!entered && action.type!=='restart'))return;
   if(writing){schedule();return;}
   writing=true;
   const old=view;
@@ -229,11 +229,12 @@ async function play(action,revision=view.revision){
   } catch(error){res={ok:false,reason:'storage',message:error.message,view:table.view()};}
   finally{writing=false;}
   view=res.view;
+  if(!table.saved)entered=false;
   if(!res.ok && action.type==='restart'){
     retry=null;showLobby(!entered && table.saved);set('#lobby-error',res.message);return;
   }
   if(!res.ok){
-    if(res.reason==='stale')reset();
+    if(res.reason==='stale'){reset();if(!entered)showLobby(table.saved);}
     else if(res.reason==='storage')retry={action,revision};
     set('#notice',res.message);render();return;
   }
@@ -429,7 +430,7 @@ document.querySelectorAll('dialog').forEach(dialog=>{
 });
 function refresh(){
   const res=table.refresh();
-  if(res.changed){reset();view=res.view;set('#notice',res.notice||'Sessione aggiornata dall’altra scheda.');render();if(!entered)showLobby(table.saved);}
+  if(res.changed){reset();view=res.view;if(!table.saved)entered=false;set('#notice',res.notice||'Sessione aggiornata dall’altra scheda.');render();if(!entered)showLobby(table.saved);}
   else if(res.notice)set('#notice',res.notice);
 }
 window.addEventListener('storage',e=>{if(e.key===null||e.key.startsWith('browser-games.poker.'))refresh();});

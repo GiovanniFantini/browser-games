@@ -204,7 +204,7 @@ function schedule() {
   },Math.max(fast?95:500,(until-performance.now())/(fast?4:1)+70));
 }
 async function play(action,revision=view.revision) {
-  if (busy || retry || paused) return;
+  if (busy || paused || (action.type !== 'restart' && (!entered || retry))) return;
   busy=true; clearTimeout(timer); endDemo();
   const old=view, prev=snapshot();
   const commit=()=>action.type==='restart'?table.restart(revision,action.difficulty):table.act(action,revision);
@@ -214,16 +214,16 @@ async function play(action,revision=view.revision) {
   finally {busy=false;}
   view=result.view;
   if (!result.ok) {
-    if (action.type==='restart'){set('#lobby-error',result.message);return;}
+    if (result.reason==='stale') reconcileSession();
+    if (action.type==='restart'){set('#lobby-error',result.message);render();schedule();return;}
     if (result.reason==='storage') retry={action,revision};
-    if (result.reason==='stale') draft=0;
     set('#notice',result.message || 'Mossa non disponibile.');render();schedule();return;
   }
   if(action.seat===0 || action.type==='restart' || old.round!==view.round) $('#advice').hidden=true;
   if(action.type==='restart' || old.round!==view.round) explanation='';
   if(old.difficulty==='media' && action.seat===0 && old.phase==='play') explanation=advice(old,action.type);
   if (action.type==='restart') {
-    entered=true;$('#confirm').close();
+    retry=null;entered=true;$('#confirm').close();
     scene?.dispose();scene=mountScene($('#scene'));
     transit.forEach(animation=>animation.cancel());
   }
@@ -310,7 +310,7 @@ document.addEventListener('click',e=>{
   else if (id==='demo') demo();
   else if (id==='help') {clearTimeout(timer);endDemo();$('#rules').showModal();}
   else if(id==='restart' || id==='new-match') openLobby(false);
-  else if(id==='resume'){entered=true;$('#confirm').close();schedule();}
+  else if(id==='resume'){refresh();if(table.saved){entered=true;$('#confirm').close();schedule();}}
   else if(id==='cancel-lobby'){if(entered)$('#confirm').close();else openLobby(true);}
   else if (id==='restart-yes') play({type:'restart', difficulty:$('#levels input:checked').value});
   else if (el.classList.contains('close')) el.closest('dialog').close();
@@ -318,10 +318,22 @@ document.addEventListener('click',e=>{
   else if (id==='audio') {muted=!muted;try{localStorage.setItem('blackjack-muted',muted?'1':'0');}catch{}render();}
 });
 $$('dialog').forEach(dialog=>dialog.addEventListener('close',schedule));
+function reconcileSession() {
+  draft=0;retry=null;explanation='';
+  $('#advice').hidden=true;
+  closeGesture();endDemo();
+  if (!table.saved) {
+    entered=false;
+    if ($('#rules').open) $('#rules').close();
+    openLobby(false);
+  } else if ($('#confirm').open) {
+    openLobby(!entered);
+  }
+}
 function refresh() {
   if (paused || busy) return;
   const result=table.refresh();
-  if (result.changed) {view=result.view;explanation='';$('#advice').hidden=true;if($('#confirm').open)openLobby(!entered && table.saved);draft=0;retry=null;closeGesture();endDemo();render();}
+  if (result.changed) {view=result.view;reconcileSession();render();}
   if (result.notice || result.changed) set('#notice',result.notice || 'Tavolo aggiornato dall’altra scheda.');
   schedule();
 }

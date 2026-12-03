@@ -189,6 +189,7 @@ export function openTable({ lobby = false } = {}) {
 
   function perform(action, expectedRevision) {
     checkCurrent(expectedRevision);
+    if (lobby && !saved) throw tableError('inactive', 'Scegli una difficoltà prima di iniziare.');
     let next;
     try {
       next = act(state, action);

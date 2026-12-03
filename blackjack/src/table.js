@@ -102,8 +102,8 @@ export function openTable({ lobby = false } = {}) {
     primaryValid = Boolean(saved);
     notice = '';
     const canRecover = recovered && (saved || recovered.revision >= revision);
-    hasSaved = Boolean(canRecover);
     if (canRecover) {
+      hasSaved = true;
       ({ state, revision, npcRngState } = recovered);
       if (!saved) notice = 'Partita ripresa dalla copia di riserva.';
     } else if (main !== null || backup !== null) {
@@ -116,6 +116,7 @@ export function openTable({ lobby = false } = {}) {
       }
     } else {
       if (state) revision++;
+      hasSaved = false;
       startNewGame();
     }
     observed = copies;
@@ -211,6 +212,7 @@ export function openTable({ lobby = false } = {}) {
 
   function perform(action, expectedRevision) {
     checkCurrent(expectedRevision);
+    if (lobby && !hasSaved) throw tableError('invalid', 'Scegli la difficoltà prima di giocare.');
     let next;
     try {
       next = act(state, action);

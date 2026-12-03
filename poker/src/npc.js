@@ -87,6 +87,30 @@ function equityAgainst(score, rival, line, before) {
   return beaten/total;
 }
 
+// Each contribution band has its own eligible opponents. Dead chips still fund it.
+function potEquity(players, seat, call, chances) {
+  const cap = players[seat].contribution + call;
+  const paid = players.map((player, index) => index === seat ? cap : Math.min(cap, player.contribution));
+  const coverage = players.map(player => Math.min(cap, player.contribution + player.balance));
+  const levels = [...new Set([...paid, ...coverage])].filter(level => level > 0).sort((a, b) => a - b);
+  let lower = 0, expected = 0, total = 0;
+  for (const level of levels) {
+    let count = 0, probability = 1;
+    for (const [index, amount] of paid.entries()) {
+      if (amount >= level) count++;
+      // A player yet to call can still contest the band up to their remaining stack.
+      if (index !== seat && !players[index].folded && coverage[index] >= level) {
+        probability *= chances.get(index);
+      }
+    }
+    const portion = (level - lower) * count;
+    expected += probability * portion;
+    total += portion;
+    lower = level;
+  }
+  return total ? expected / total : 0;
+}
+
 function bestDraw(cards, score, project, noise){
   const standard=discards(cards,score,project);
   if(score[0]>=2)return standard;
@@ -179,12 +203,13 @@ export function chooseNpcAction(view) {
   if(view.difficulty==='difficile' || view.difficulty==='media'){
     // Before the exchange, a pair retains its improvement potential.
     const advanced = view.difficulty==='difficile';
-    let equity=1;
+    const chances = new Map();
     for(const {opponent,index} of opponents){
       const line=actions.filter(a=>a.seat===index&&a.type==='bet')
         .reduce((n,a)=>n+(a.phase==='bet2'?1.5:0.8),0);
-      equity*=equityAgainst(score,opponent,advanced ? line : Number(aggressor?.seat===index),beforeDraw);
+      chances.set(index, equityAgainst(score,opponent,advanced ? line : Number(aggressor?.seat===index),beforeDraw));
     }
+    let equity = potEquity(players, seat, cost, chances);
     if(beforeDraw)equity=Math.max(equity,Math.max(0,strength)*0.52);
     const canBluff=advanced&&opponents.length===1&&canBet.length===1&&inPosition&&
       (beforeDraw?draw?.outs>=8:opponents[0].opponent.drawCount>=3)&&
