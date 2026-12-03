@@ -8,7 +8,7 @@
 body {
   margin: 0;
   min-height: 100dvh;
-  background: radial-gradient(ellipse at 50% 25%, #374552 0, #232a33 42%, #12171f 78%);
+  background: radial-gradient(ellipse at 50% 25%, #294050 0, #162734 48%, #09121c 85%);
 }
 main {
   width: min(96vw, 1440px, calc((100dvh - 146px) * 1200 / 610));
@@ -78,11 +78,11 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 .seat { left: 50%; transform: translateX(-50%); }
 .rival {
-  top: 11.5%;
+  top: 4.5%;
   padding: .2em .75em;
   border-bottom: 1px solid #d5ab7366;
 }
-.player { bottom: 4.5%; }
+.player { bottom: 2%; }
 #stock-count {
   white-space: nowrap;
   transform: translate(-50%, -50%);
@@ -98,7 +98,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
 .trick-label {
   position: absolute;
   pointer-events: none;
-  transform: translate(-100%, -50%);
+  transform: translate(-50%, -100%);
   margin: 0;
   padding: .2em .5em;
   border: 1px solid #d5ab7380;
@@ -115,8 +115,8 @@ button { font: inherit; color: inherit; cursor: pointer; }
 }
 #book {
   position: absolute;
-  left: 15%;
-  top: 66%;
+  left: 7%;
+  top: 63%;
   padding: .6em .75em .75em;
   border: 1px solid #b48956;
   border-left: 5px solid #44202a;

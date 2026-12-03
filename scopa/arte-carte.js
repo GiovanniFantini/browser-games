@@ -151,7 +151,7 @@
 
   function corner(ctx, suit, index, settebello) {
     ctx.fillStyle = settebello ? paper : suit.color;
-    ctx.font = 'bold 31px Georgia, serif';
+    ctx.font = 'bold 36px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
     ctx.fillText(index, 23, settebello ? 31 : 35);
@@ -162,7 +162,7 @@
       star(ctx, '#ffd769');
       ctx.restore();
     } else {
-      symbol(ctx, suit, 23, 50, .39);
+      symbol(ctx, suit, 23, 52, .45);
     }
   }
 

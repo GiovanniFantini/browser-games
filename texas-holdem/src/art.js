@@ -4,12 +4,12 @@ export { mountScene } from './scene.js';
 const suits = [
   ['cuori', '#ac3540', '#983344', 'M0 12C-5 7-13 2-13-4C-13-12-5-14 0-8C5-14 13-12 13-4C13 2 5 7 0 12Z'],
   ['quadri', '#ac3540', '#aa6540', 'M0-13 11 0 0 13-11 0Z'],
-  ['fiori', '#172e2a', '#346357', 'M0-12C5-12 8-7 6-3C13-5 15 4 10 7C7 9 4 8 2 6L5 12H-5L-2 6C-4 8-7 9-10 7C-15 4-13-5-6-3C-8-7-5-12 0-12Z'],
-  ['picche', '#172e2a', '#455977', 'M0-13C4-8 13-3 13 3C13 9 6 11 2 7L5 12H-5L-2 7C-6 11-13 9-13 3C-13-3-4-8 0-13Z']
+  ['fiori', '#152536', '#346357', 'M0-12C5-12 8-7 6-3C13-5 15 4 10 7C7 9 4 8 2 6L5 12H-5L-2 6C-4 8-7 9-10 7C-15 4-13-5-6-3C-8-7-5-12 0-12Z'],
+  ['picche', '#152536', '#455977', 'M0-13C4-8 13-3 13 3C13 9 6 11 2 7L5 12H-5L-2 7C-6 11-13 9-13 3C-13-3-4-8 0-13Z']
 ];
 const rankLabels = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
 const rankNames = ['Due','Tre','Quattro','Cinque','Sei','Sette','Otto','Nove','Dieci','Fante','Donna','Re','Asso'];
-const ivory = '#fcf2d9', ink = '#20342f', gold = '#c49a57';
+const ivory = '#fff6e3', ink = '#20342f', gold = '#c49a57';
 const path = (d,fill) => '<path d="'+d+'" fill="'+fill+'"/>';
 const line = (d,color,width=1) => '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
 const group = (transform,shapes) => '<g transform="'+transform+'">'+shapes+'</g>';
@@ -50,7 +50,7 @@ function portrait(rank,suit) {
 }
 function face(index) {
   const suit=suits[Math.floor(index/13)], rank=rankLabels[index%13];
-  const corner='<text x="12" y="21" fill="'+suit[1]+'" text-anchor="middle" font-family="Georgia,serif" font-size="'+(rank==='10'?16:20)+'" font-weight="bold">'+rank+'</text>'+pip(suit,12,31,.38);
+  const corner='<text x="13" y="23" fill="'+suit[1]+'" text-anchor="middle" font-family="Georgia,serif" font-size="'+(rank==='10'?18:23)+'" font-weight="bold">'+rank+'</text>'+pip(suit,13,35,.41);
   let body;
   if(rank==='A'){
     body=pair(line('M32 77 60 47 88 77M36 76 60 53 84 76',gold,1.15))+pip(suit,60,84,1.65);

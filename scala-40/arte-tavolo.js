@@ -2,7 +2,7 @@
 
 window.scalaTableArt = (() => {
   const width = 2048;
-  const height = 1024;
+  const height = 2048;
   const atlas = document.createElement('canvas');
   atlas.width = width;
   atlas.height = height;
@@ -76,17 +76,17 @@ window.scalaTableArt = (() => {
       line('M-25 ' + y + ' Q 430 ' + (y - (i % 7) * 2) + ' 1200 ' + (y + i % 5), '#2c1b1629');
     }
     ctx.restore();
-    const light = ctx.createRadialGradient(590, 143, 20, 590, 168, 540);
-    light.addColorStop(0, '#376c55');
-    light.addColorStop(.64, '#244c3c');
-    light.addColorStop(1, '#182c25');
+    const light = ctx.createRadialGradient(360, 40, 35, 560, 180, 680);
+    light.addColorStop(0, '#40776d');
+    light.addColorStop(.64, '#254e4b');
+    light.addColorStop(1, '#132e32');
     fill(felt, light);
-    fill(felt, grain('#eadc9e16', '#091c1930'));
+    fill(felt, grain('#eadc9e0c', '#091c191a'));
     line(felt, '#c2a277', 2);
     ctx.save();
     ctx.translate(23.6, 8);
     ctx.scale(.96, .93);
-    line(felt, '#c2aa786b');
+    line(felt, '#d6bc8166', 1.5);
     ctx.restore();
   }
 
@@ -100,7 +100,18 @@ window.scalaTableArt = (() => {
     ctx.restore();
     fill(side, gradient(8, 136, [[0, '#9a7048'], [.15, '#63442f'], [.7, '#39261c'], [.82, '#a16b41'], [.9, '#644029'], [1, '#302018']]));
     line(side, '#ad8157', 1.5);
-    rounded(29, 22, 976, 91, 4, '#211914');
+    ctx.save();
+    ctx.clip(new Path2D(side));
+    for (let i = 0; i < 44; i++) {
+      const y = 8 + i * 3;
+      line('M-16 ' + y + ' Q260 ' + (y - 11) + ' 510 ' + y + ' T1050 ' + (y - 5), i % 3 ? '#351c1550' : '#f0b97638');
+    }
+    ctx.restore();
+    rounded(29, 22, 976, 91, 4, gradient(22, 113, [[0, '#241516'], [1, '#604232']]));
+    for (const x of [19, 1012]) {
+      rounded(x - 4, 115, 8, 8, 4, '#d5b17d');
+      line('M' + (x-2) + ' 121 l4 -4', '#694229', 1.5);
+    }
     line('M22 117 H1011 M28 124 H1004', '#d2a87272');
     line('M428 128 H462 M570 128 H604', '#dfb78080');
   }
@@ -110,23 +121,6 @@ window.scalaTableArt = (() => {
     { fabric: '#414f58', seam: '#7c8d94', dark: '#222b32', skin: '#a77251', shade: '#633f31', shirt: '#98998a' },
     { fabric: '#66654c', seam: '#a8a27a', dark: '#302f26', skin: '#d3a789', shade: '#8b6551', shirt: '#d9c5a5' },
   ];
-
-  function torso(person) {
-    const jacket = 'M 9 174 Q 10 126 28 90 Q 46 61 95 50 L 109 40 H 151 L 164 50 Q 212 59 232 90 Q 250 128 252 174 Z';
-    const neckLight = ctx.createRadialGradient(130, 53, 5, 130, 48, 34);
-    neckLight.addColorStop(0, person.skin);
-    neckLight.addColorStop(.63, person.shade);
-    neckLight.addColorStop(1, '#2b211b00');
-    fill('M110 13 Q130 5 150 13 Q145 41 157 55 L130 83 L103 55 Q115 41 110 13 Z', neckLight);
-    fill(jacket, gradient(43, 176, [[0, person.fabric], [.38, person.fabric], [1, person.dark]]));
-    fill(jacket, grain('#cbb39616', '#17151130'));
-    fill('M103 49 L130 81 L157 49 L147 126 L130 158 L112 125 Z', gradient(44, 153, [[0, person.shirt], [1, person.dark]]));
-    fill('M104 50 L131 95 L116 153 L91 91 L100 82 L88 71 Z M156 50 L130 95 L142 153 L168 91 L159 82 L172 71 Z', person.fabric);
-    line('M104 52 L131 95 L116 153 M156 52 L130 95 L143 153 M58 77 Q74 110 67 166 M201 77 Q186 110 193 166 M186 120 H204', person.seam, 1.5);
-    ctx.globalCompositeOperation = 'destination-in';
-    ctx.fillStyle = gradient(116, 174, [[0, '#fff'], [1, '#fff0']]);
-    ctx.fillRect(0, 0, 260, 182);
-  }
 
   function arm(person) {
     const cuff = 'M0 10 Q22 7 37 25 L55 49 L40 68 Q21 60 7 47 L0 40 Z';
@@ -174,13 +168,25 @@ window.scalaTableArt = (() => {
   }
 
   sprite('board', 0, 0, 1180, 468, board);
+  sprite('chair', 1190, 0, 242, 116, () => {
+    const back = 'M9 115 L19 38 Q20 19 43 14 Q120 -3 199 14 Q222 19 223 38 L233 115 Z';
+    fill(back, gradient(2, 114, [[0, '#92704d'], [.09, '#583c2f'], [1, '#281e1a']]));
+    const panel = 'M22 112 L30 39 Q31 28 49 24 Q121 10 194 24 Q210 27 212 39 L221 112 Z';
+    fill(panel, gradient(15, 112, [[0, '#664536'], [.25, '#4b352d'], [1, '#251e1c']]));
+    line(panel, '#ab845c8c', 1.6);
+    ctx.save();
+    ctx.clip(new Path2D(panel));
+    for (let x = -96; x <= 242; x += 38) {
+      line('M' + x + ' 8 l105 105 m0 -105 l-105 105', '#d2b88e12', 1);
+    }
+    ctx.restore();
+  });
   sprite('rack', 0, 480, 1034, 152, rack);
   sprite('brass', 1040, 480, 4, 4, () => {
     ctx.fillStyle = '#f1cd83';
     ctx.fillRect(0, 0, 4, 4);
   });
   people.forEach((person, i) => {
-    sprite('torso' + i, 1190, i * 186, 260, 182, () => torso(person));
     sprite('arm' + i, 1460, i * 96, 98, 91, () => arm(person));
   });
 
@@ -204,8 +210,8 @@ window.scalaTableArt = (() => {
     ScalaDeal.ranks.map(rank => ['face-' + rank + suit, rank, suit]));
   deckArt.push(['face-JOKER', 'JOKER'], ['back0', '', '', 0], ['back1', '', '', 1]);
   deckArt.forEach(([id, rank, suit, pack], i) => {
-    sprite(id, 66 * (i % 31), 832 + Math.floor(i / 31) * 94, 64, 92,
-      () => ctx.drawImage(ScalaCardArt.make(rank, suit, pack), 0, 0, 64, 92));
+    sprite(id, 130 * (i % 15), 832 + Math.floor(i / 15) * 186, 128, 184,
+      () => ctx.drawImage(ScalaCardArt.make(rank, suit, pack), 0, 0, 128, 184));
   });
   return { atlas, sprites, cards };
 })();

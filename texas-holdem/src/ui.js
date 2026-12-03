@@ -83,7 +83,13 @@ function renderSeat(p, marked) {
     const id=own&&!showOwn?null:card;
     cardElement(lane.children[i],id,'seat-'+p.seat+'-'+i,p.seat===focusedWinner() && id!==null && marked.includes(id));
   });
-  const state=out ? p.place+'° posto' : p.folded?'Passato':p.allIn?'All-in':p.streetBet?'Posta '+p.streetBet:'';
+  const wager=seat.querySelector('.seat-wager');
+  wager.hidden=view.phase!=='play' || !p.streetBet;
+  txt(wager, p.streetBet);
+  wager.setAttribute('aria-label','Posta di '+p.name+', '+fiches(p.streetBet));
+  const nextPot=view.phase==='pay' ? view.pots[view.payments.length] : null;
+  seat.classList.toggle('contender', Boolean(nextPot && nextPot.eligible.includes(p.seat)));
+  const state=out ? p.place+'° posto' : p.folded?'Passato':p.allIn?'All-in':'';
   txt(seat.querySelector('.seat-detail'),fiches(p.balance)+(state?' · '+state:''));
   seat.title=view.showdown && p.best ? p.name+' · '+p.best.name : '';
 }
@@ -137,11 +143,24 @@ function render() {
   $('#demo').hidden=view.turn!==0||view.phase!=='play';
   const pots=$('#pots');pots.replaceChildren();if(!view.pots.length)txt(pots,'In attesa delle poste.');
   const provisional=view.phase==='play'&&!view.players.some(p=>p.allIn&&!p.folded);
+  const layers=$('#pot-layers');
+  layers.replaceChildren();
+  if(!provisional && view.pots.length>1) {
+    view.pots.forEach((pot,i)=>{
+      const label=pot.refund?'Resto':potName(pot,i);
+      const marker=make('span','layer',label+' · '+pot.amount);
+      marker.dataset.layer=i;
+      marker.title=pot.eligible.map(seat=>view.players[seat].name).join(', ');
+      marker.classList.toggle('paid', i<view.payments.length);
+      marker.classList.toggle('current', view.phase==='pay' && i===view.payments.length);
+      layers.append(marker);
+    });
+  }
   if(provisional) {
     const row=make('div','entry');row.append(make('span','','Poste in gioco'),make('span','',fiches(view.pot)));pots.append(row);
   }
   if(!provisional)view.pots.forEach((pot,i)=>{
-    const row=make('div','entry');row.append(make('span','',potName(pot,i)),make('span','',fiches(pot.amount)));pots.append(row);
+    const row=make('div','entry');row.append(make('span','',potName(pot,i)+' · '+pot.eligible.map(seat=>view.players[seat].name).join(', ')),make('span','',fiches(pot.amount)));pots.append(row);
   });
   const payments=$('#payments');payments.replaceChildren();
   view.payments.forEach((pot,i)=>{
@@ -173,15 +192,37 @@ function animateCards(old) {
     if(view.showdown&&!old.showdown) for(const p of view.players.filter(p=>!p.folded)) {
       p.cards.forEach((_,i)=>flip($('[data-slot="seat-'+p.seat+'-'+i+'"]'),time?110:0,false));
     }
-    for(const pot of view.payments.slice(old.payments.length))for(const award of pot.awards) {
-      const from=$('#pot').getBoundingClientRect(),to=$('#seat-'+award.seat).getBoundingClientRect();
-      const token=make('div','flying-chip','+'+award.amount);document.body.append(token);
-      const x=to.x+to.width/2,y=to.y+to.height/2;token.style.left=x+'px';token.style.top=y+'px';
-      const effect=track(token.animate([{transform:'translate('+(from.x+from.width/2-x)+'px,'+(from.y-y)+'px)',opacity:1},{transform:'translate(0,0)',opacity:.2}],{duration:370,easing:'ease-out'}));
-      effect.finished.catch(()=>{}).finally(()=>token.remove());time=Math.max(time,370);
+    if(old.phase==='play' && (old.street!==view.street || view.phase==='pay')) {
+      for(const player of old.players) {
+        const updated=view.players[player.seat];
+        const amount=player.streetBet+updated.contribution-player.contribution;
+        if(!amount) continue;
+        const seat=$('#seat-'+player.seat);
+        moveChip(seat, $('#pot'), String(amount), 290);
+        time=Math.max(time,290);
+      }
+    }
+    for(const [index,pot] of view.payments.slice(old.payments.length).entries())for(const award of pot.awards) {
+      const source=$('[data-layer="'+(old.payments.length+index)+'"]') || $('#pot');
+      moveChip(source,$('#seat-'+award.seat),(pot.refund?'Resto +':'+')+award.amount,370);
+      time=Math.max(time,370);
     }
   }
   return time;
+}
+function moveChip(source,destination,label,duration) {
+  const from=source.getBoundingClientRect(),to=destination.getBoundingClientRect();
+  const token=make('div','flying-chip',label);
+  document.body.append(token);
+  const x=to.x+to.width/2, y=to.y+to.height/2;
+  token.style.left=x+'px';
+  token.style.top=y+'px';
+  const dx=from.x+from.width/2-x, dy=from.y+from.height/2-y;
+  const effect=track(token.animate([
+    {transform:'translate(calc(-50% + '+dx+'px),calc(-50% + '+dy+'px))',opacity:1},
+    {transform:'translate(-50%,-50%)',opacity:.25}
+  ],{duration,easing:'ease-out'}));
+  effect.finished.catch(()=>{}).finally(()=>token.remove());
 }
 function sound(type) {
   if(muted||!audio||audio.state!=='running')return;

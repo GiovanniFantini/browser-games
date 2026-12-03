@@ -131,13 +131,15 @@ for (const [seat, name] of names.entries()) {
   backs.hidden = seat === 0;
   const plaque = node('span', 'seat-plaque', name);
   const detail = node('span', 'seat-detail');
-  place.append(backs, plaque, detail);
+  const pennant = node('span', 'seat-pennant');
+  pennant.hidden = true;
+  place.append(backs, plaque, detail, pennant);
   byId('seats').append(place);
-  seatNodes.push({ place, backs, detail });
+  seatNodes.push({ place, backs, detail, pennant });
 }
 
-function renderSeats() {
-  for (const [seat, { place, backs, detail }] of seatNodes.entries()) {
+function renderSeats(newCard) {
+  for (const [seat, { place, backs, detail, pennant }] of seatNodes.entries()) {
     const count = view.counts[seat];
     place.dataset.count = String(count);
     place.classList.toggle('active', !displayTrick && !view.result && view.phase !== 'redeal' && seat === view.turn);
@@ -147,7 +149,16 @@ function renderSeats() {
     if (seat === view.caller) descriptions.push(view.revealed === seat ? 'solista' : 'chiamante');
     else if (seat === view.revealed) descriptions.push('socio');
     else if (view.phase === 'auction' && view.passed.includes(seat)) descriptions.push('passo');
-    detail.textContent = descriptions.join(' · ');
+    const team = view.revealed !== null && (seat === view.caller || seat === view.revealed);
+    const leader = (view.phase === 'auction' || view.phase === 'declare') && view.bid?.seat === seat;
+    pennant.hidden = !team && !leader;
+    pennant.textContent = team ? (view.caller === view.revealed ? 'Solista' : seat === view.caller ? 'Chiamante' : 'Socio')
+      : leader ? rankName(view.bid.rank) + ' · ' + view.bid.target : '';
+    pennant.classList.toggle('team', team);
+    if (team && newCard === view.calledCard && !reduced.matches) {
+      pennant.animate([{opacity:0},{opacity:1}],{delay:240,duration:160,fill:'backwards'});
+    }
+    detail.textContent = descriptions.filter(item => !team || !['solista','socio','chiamante'].includes(item)).join(' · ');
     place.setAttribute('aria-label', [names[seat], ...descriptions].join(', '));
     if (seat !== 0 && backs.childElementCount !== count) {
       backs.replaceChildren(...Array.from({ length: count }, (_, index) => {
@@ -172,7 +183,7 @@ function renderCenter(newCard) {
     if (view.phase === 'auction' || view.phase === 'declare') {
       title = view.bid ? rankName(view.bid.rank) + ' a ' + view.bid.target : 'Asta al rango';
       subtitle = view.bid ? (view.bid.seat === 0 ? 'La tua offerta' : 'Offerta di ' + names[view.bid.seat]) : 'Obiettivo iniziale · 61 punti';
-      mark = node('span', 'center-mark');
+      mark = view.bid ? node('span', 'bid-rank', indices[view.bid.rank] || String(view.bid.rank)) : node('span', 'center-mark');
     } else if (view.phase === 'play') {
       title = 'Presa ' + (view.history.length + 1);
       subtitle = view.turn === 0 ? 'Apri tu' : 'Apre ' + names[view.turn];
@@ -190,6 +201,7 @@ function renderCenter(newCard) {
     const figure = node('figure', 'played' + (card === newCard && !reduced.matches ? ' enter' : ''));
     const [left, top, angle, dx, dy] = pilePositions[seat];
     figure.dataset.card = card;
+    if (card === view.calledCard) figure.classList.add('called-card');
     figure.dataset.seatPlay = String(seat);
     figure.setAttribute('aria-label', (index + 1) + '. ' + names[seat] + ', ' + cards[card].label);
     figure.style.left = left + '%';
@@ -348,8 +360,14 @@ function renderPanel(canAct) {
 
 function renderRecord() {
   const contract = byId('contract');
+  const ticket = byId('contract-ticket');
+  ticket.hidden = !view.calledCard;
+  ticket.replaceChildren();
   contract.replaceChildren();
   if (view.calledCard) {
+    const title = node('div', 'ticket-caption');
+    title.append(node('small','','Contratto'),node('strong','',cards[view.calledCard].label));
+    ticket.append(asset(view.trump,true),title,node('span','ticket-points',view.bid.target + ' pt'));
     const icon = asset(view.trump,true);
     icon.className = 'seal-img';
     contract.append(icon, document.createTextNode(cards[view.calledCard].label + ' · ' + view.bid.target + ' punti'));
@@ -421,7 +439,7 @@ function render(newCard) {
   const canAct = view.turn === 0 && !busy && !displayTrick;
   byId('hand-number').textContent = 'Mano ' + view.handNumber + ' di 5';
   byId('folio').textContent = String(view.handNumber).padStart(2,'0') + ' / 05';
-  renderSeats();
+  renderSeats(newCard);
   renderCenter(newCard);
   renderHand(canAct);
   renderPanel(canAct);

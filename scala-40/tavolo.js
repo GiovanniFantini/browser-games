@@ -21,7 +21,7 @@
   const opening = [];
   let rackCards = hand;
   const selected = new Set();
-  const rack = { left: 166, right: 1200, top: 506, bottom: 658, y: 530, pitch: 69, w: 64, h: 92 };
+  const rack = { left: 166, right: 1200, top: 506, bottom: 658, y: 519, pitch: 69, w: 72, h: 103 };
   const stockArea = { x: 259, y: 335, w: 57, h: 84 };
   const discardArea = { x: 341, y: 333, w: 57, h: 82 };
   const lift = 12;
@@ -62,7 +62,6 @@
   let handTargets = [];
   const reuseHint = 'Riusa il jolly in un altro gioco oppure selezionalo con almeno due carte per calarne uno nuovo. Esc per annullare.';
   const showHands = view !== 'vuoto';
-  const showTorsos = showHands && view !== 'mani';
   const measuring = options.get('misura') === '1';
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
   const seats = [
@@ -1280,9 +1279,14 @@
 
   function drawHand() {
     const held = pointer?.held;
+    const landing = held && !replacement ? dropIndex(pointer.point, pointer.slots) : -1;
+    canvas.toggleAttribute('data-reordering', landing >= 0);
+    let remaining = 0;
     rackCards.forEach((card, index) => {
       if (held?.has(card.id) || isFlying(card)) return;
-      const x = cardX(index);
+      const place = landing < 0 ? index : remaining + (remaining >= landing ? held.size : 0);
+      remaining++;
+      const x = cardX(place);
       const y = held ? rack.y : handY(card);
       if (!held && selected.has(card.id)) quad('brass', x - 2, y - 2, rack.w + 4, rack.h + 4);
       quad(face(card), x, y, rack.w, rack.h);
@@ -1294,8 +1298,13 @@
       return;
     }
 
-    const index = dropIndex(pointer.point, pointer.slots);
-    if (index >= 0 && !replacement) quad('brass', pointer.slots[index] - 2, rack.top, 4, 124);
+    if (landing >= 0) {
+      const start = cardX(landing);
+      const span = rack.w + rack.pitch * (held.size - 1);
+      quad('brass', start, rack.y + rack.h, span, 3);
+      quad('brass', start, rack.y + rack.h - 8, 3, 10);
+      quad('brass', start + span - 3, rack.y + rack.h - 8, 3, 10);
+    }
     // Expose the top-left index and the central JOLLY label on every held card.
     const { x, y, pitch } = pointer.spread;
     pointer.cards.forEach((card, i) => quad(face(card), x + pitch * i, y, rack.w, rack.h));
@@ -1366,9 +1375,9 @@
 
   function compose(time) {
     written = 0;
-    if (showTorsos) {
-      seats.forEach(({ x, y, angle }, i) => {
-        if (example || round.active.includes(i + 1)) quad('torso' + i, x - 130, y - 130, 260, 182, angle / 2);
+    if (showHands) {
+      seats.forEach(({x, y, angle}, i) => {
+        if (example || round.active.includes(i + 1)) quad('chair', x - 102, y - 79, 204, 98, angle / 2);
       });
     }
     quad('board', 93, 147, 1180, 468);
@@ -1390,8 +1399,8 @@
         }
         // A slow reach and return; each place has its own phase.
         const reach = (1 - Math.cos(time / 680 + i * 1.8)) / 2;
-        quad('arm' + i, x - 101 + 10 * reach, y - 52 + 6 * reach, 98, 91, angle + .07 * reach);
-        quad('arm' + i, x + 3 - 4 * reach, y - 52 + 2 * reach, 98, 91, angle - .05 * reach, true);
+        quad('arm' + i, x - 90 + 5 * reach, y - 47 + 3 * reach, 83, 77, angle + .07 * reach);
+        quad('arm' + i, x + 8 - 3 * reach, y - 47 + 2 * reach, 83, 77, angle - .05 * reach, true);
       });
     }
     if (example) {
@@ -1640,7 +1649,7 @@
           renderer: gl.getParameter(debug?.UNMASKED_RENDERER_WEBGL ?? gl.RENDERER),
           viewport: [gl.drawingBufferWidth, gl.drawingBufferHeight],
           npcs: showHands ? opponents : 0,
-          torsos: showTorsos ? opponents : 0,
+          torsos: 0,
           quads: written / 24,
           drawCalls: 1,
           atlasBytes: atlas.width * atlas.height * 4,

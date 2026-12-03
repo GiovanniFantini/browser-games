@@ -9,7 +9,7 @@ const suits = [
 ];
 const rankLabels = ['2','3','4','5','6','7','8','9','10','J','Q','K','A'];
 const rankNames = ['Due','Tre','Quattro','Cinque','Sei','Sette','Otto','Nove','Dieci','Fante','Donna','Re','Asso'];
-const ivory = '#fcf2d9', ink = '#20342f', gold = '#c49a57';
+const ivory = '#fff6e3', ink = '#20342f', gold = '#c49a57';
 const path = (d,fill) => '<path d="'+d+'" fill="'+fill+'"/>';
 const line = (d,color,width=1) => '<path d="'+d+'" fill="none" stroke="'+color+'" stroke-width="'+width+'" stroke-linecap="round" stroke-linejoin="round"/>';
 const group = (transform,shapes) => '<g transform="'+transform+'">'+shapes+'</g>';
@@ -65,10 +65,10 @@ function back() {
   const steps=line('M11 70V20L20 11H100L109 20V70M15 61V23L23 15H97L105 23V61',gold,1)+
     line('M12 52 53 11M12 65 59 18 105 64M12 77 60 29 108 77M22 78 60 41 98 78','#bb9765',.8)+
     path('M60 12 64 16 60 20 56 16Z',gold);
-  const medallion=path('M60 44 94 84 60 124 26 84Z',gold)+path('M60 47 91 84 60 121 29 84Z','#33493f')+
+  const medallion=path('M60 44 94 84 60 124 26 84Z',gold)+path('M60 47 91 84 60 121 29 84Z','#632d43')+
     pair(line('M37 85 60 56 82 84M43 85 60 65 77 85',gold,1.2))+group('translate(60 84) scale(.8)',path(suits[3][3],ivory));
   return url('<rect x=".6" y=".6" width="118.8" height="166.8" rx="6" fill="'+ivory+'" stroke="#bca87c"/>'+
-    '<rect x="4" y="4" width="112" height="160" rx="4" fill="#473432"/>'+pair(steps)+medallion);
+    '<rect x="4" y="4" width="112" height="160" rx="4" fill="#412030"/>'+pair(steps)+medallion);
 }
 const faces=Array.from({length:52},(_,i)=>face(i));
 const cardBack=back();

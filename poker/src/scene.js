@@ -1,8 +1,8 @@
 // Sala da gioco in metri, asse Y verticale, Z positivo verso il giocatore.
 const EYE = [0, 4.65, 1.50];
 const TARGET = [0, 0.76, 0];
-const SKY = 'linear-gradient(#1a211e,#111812)';
-const FALLBACK = 'radial-gradient(ellipse 52% 54% at 50% 50%, #305a46 12%, #214936 83%, #786c4a 84%, #35291f 86%, #473a2d 93%, #202421 94%)';
+const SKY = 'linear-gradient(#251921,#161018)';
+const FALLBACK = 'radial-gradient(ellipse 52% 54% at 50% 50%, #88445b 12%, #643046 83%, #a67e48 84%, #301c22 86%, #49312d 93%, #20151b 94%)';
 
 const VERTEX_SHADER = `
   attribute vec3 aPosition;
@@ -39,7 +39,8 @@ const FRAGMENT_SHADER = `
     if (!gl_FrontFacing) normal = -normal;
     if (material < -0.5) {
       float weave = sin(vPosition.x * 540.0) * sin(vPosition.z * 540.0);
-      surface *= 0.95 + 0.017 * weave + 0.10 * exp(-dot(vPosition.xz,vPosition.xz) * 0.8);
+      vec2 pool = (vPosition.xz - vec2(-0.15, 0.65)) * vec2(0.7, 1.15);
+      surface *= 0.67 + 0.028 * weave + 0.58 * exp(-dot(pool, pool));
     } else if (material > 0.5) {
       float along = material > 1.5 ? vPosition.z : vPosition.x;
       float across = material > 1.5 ? vPosition.x : vPosition.z;
@@ -99,8 +100,8 @@ function buildRoom() {
   const vertices = [];
   const wood = [0.28, 0.16, 0.095];
   const brass = [0.64, 0.49, 0.26];
-  const leather = [0.15, 0.17, 0.14];
-  const felt = [0.12, 0.35, 0.255];
+  const leather = [0.16, 0.085, 0.10];
+  const felt = [0.53, 0.20, 0.28];
   function face(points, color, material = 0) {
     const [a, b, c] = points;
     const normal = unit(cross(subtract(b,a), subtract(c,a)));
@@ -124,7 +125,8 @@ function buildRoom() {
   const sides=96;
   function point(index, rx, rz, height, cx=0, cz=0) {
     const angle=index*2*Math.PI/sides;
-    return [cx+rx*Math.cos(angle),height,cz+rz*Math.sin(angle)];
+    const shape = value => cx || cz ? value : Math.sign(value) * Math.pow(Math.abs(value), 0.73);
+    return [cx+rx*shape(Math.cos(angle)),height,cz+rz*shape(Math.sin(angle))];
   }
   function ring(from,to,color,material=0,cx=0,cz=0) {
     for(let i=0;i<sides;i++) {
@@ -143,14 +145,15 @@ function buildRoom() {
   ring([2.40,1.48,.76],[2.40,1.48,.777],brass);
   ring([2.40,1.48,.777],[2.335,1.43,.805],wood,1);
   ring([2.335,1.43,.805],[2.285,1.39,.833],leather);
-  ring([2.285,1.39,.833],[2.205,1.322,.832],[.205,.213,.174]);
+  ring([2.285,1.39,.833],[2.205,1.322,.832],[.24,.15,.15]);
   ring([2.205,1.322,.832],[2.15,1.27,.787],leather);
   ring([2.15,1.27,.787],[2.133,1.258,.782],brass);
   disk(2.133,1.258,.78,felt,-1);
-  ring([1.98,1.127,.782],[1.975,1.122,.782],[.44,.45,.28]);
+  ring([1.98,1.127,.782],[1.975,1.122,.782],[.59,.41,.30]);
   // Intarsi romboidali sul bordo del tavolo.
   for(let i=0;i<16;i++) {
-    const angle=(i+.5)*Math.PI/8, x=2.27*Math.cos(angle), z=1.38*Math.sin(angle);
+    const angle=(i+.5)*Math.PI/8;
+    const [x,,z] = point((i+.5)*sides/16,2.27,1.38,.835);
     const dx=Math.cos(angle)*.013, dz=Math.sin(angle)*.013;
     face([[x+dx,.835,z+dz],[x-dz*2,.835,z+dx*2],[x-dx,.835,z-dz],[x+dz*2,.835,z-dx*2]],brass);
   }

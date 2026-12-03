@@ -27,7 +27,7 @@
   const preview = new URLSearchParams(location.search).get('prova') === '1';
   const positions = {
     opponent: [0, .032, -.443],
-    player: [0, 0, .498],
+    player: [0, 0, .421],
     left: [-.510, 0, .224],
     right: [.630, 0, -.024],
     deck: [-.531, 0, -.227],
@@ -69,8 +69,8 @@
   let mossaAvversario = null;
   let raccoltaInCorso = null;
   let pressione = null;
-  const cardWidth = .068;
-  const cardLength = .10625;
+  const cardWidth = .092;
+  const cardLength = cardWidth / .64;
   const markPadding = .006;
   const cardY = .001;
   const flightTime = 420;
@@ -157,7 +157,7 @@
     const { draw } = renderer;
 
     draw('shade', 0, -.065, .075, 1.74, 1.16);
-    const opponentHeight = .33;
+    const opponentHeight = .22;
     const opponentWidth = opponentHeight * art.opponent.width / art.opponent.height;
     draw('opponent', 0, -.007, -.524, opponentWidth, opponentHeight, { upright: true });
     for (const y of [-.027, -.022, -.016, -.010]) {
@@ -189,10 +189,10 @@
     } else {
       const crowded = preview && cardCount === 24;
       const cards = preview ? sample.slice(0, cardCount).map(id => catalog.get(id)) : apertura?.centro ?? [];
-      for (const { card, x, z } of centerLayout(cards, crowded)) {
+      for (const { card, x, z, y } of centerLayout(cards, crowded)) {
         const mark = scelta?.bersagli.has(card) ? 'selected' : scelta?.disponibili.has(card) ? 'target'
           : !scelta && ultimaCalata(card) ? 'calata' : null;
-        placeCard(card, x, z, 0, cardY, mark);
+        placeCard(card, x, z, 0, y, mark);
       }
       const hand = preview ? sampleHand : apertura?.mani.player ?? [];
       const oppositeCount = preview ? sampleHand.length : apertura?.mani.opponent.length ?? 0;
@@ -269,28 +269,29 @@
   }
 
   function centerLayout(cards, crowded = false) {
-    const columns = preview ? (crowded ? 8 : 6) : Math.min(Math.max(cards.length, 1), 6);
+    const columns = preview ? (crowded ? 8 : 6) : Math.min(Math.max(cards.length, 1), cards.length > 12 ? 8 : 6);
     const rows = Math.ceil(cards.length / columns);
     return cards.map((card, index) => {
       const row = Math.floor(index / columns);
       const count = Math.min(columns, cards.length - row * columns);
-      const x = (index % columns - (count - 1) / 2) * (crowded ? .102 : .120);
-      const z = (row - (rows - 1) / 2) * .137;
-      return { card, x, z, rotation: 0, y: cardY };
+      const x = (index % columns - (count - 1) / 2) * (columns === 8 ? .105 : .120);
+      const selected = scelta?.bersagli.has(card);
+      const z = (row - (rows - 1) / 2) * .155 - (selected ? .012 : 0);
+      return { card, x, z, rotation: 0, y: selected ? .008 : cardY };
     });
   }
 
   function handLayout(hand) {
     return hand.map((card, index) => {
       const offset = index - (hand.length - 1) / 2;
-      return { card, x: offset * .092, z: .339, rotation: offset * .07, y: scelta?.carta === card ? .025 : cardY };
+      return { card, x: offset * .110, z: .339, rotation: offset * .07, y: scelta?.carta === card ? .025 : cardY };
     });
   }
 
   function oppositeLayout(count) {
     return Array.from({ length: count }, (_, index) => {
       const offset = index - (count - 1) / 2;
-      return { x: offset * .090, z: -.328, rotation: -offset * .07, y: cardY };
+      return { x: offset * .105, z: -.328, rotation: -offset * .07, y: cardY };
     });
   }
 
@@ -302,10 +303,13 @@
   function drawMovingCard({ face, x, y, z, rotation, roll, mark }) {
     if (mark) renderer.draw(mark, x, y, z, cardWidth + 2 * markPadding, cardLength + 2 * markPadding, { rotation, roll });
     renderer.draw(face, x, y, z, cardWidth, cardLength, { rotation, roll });
+    if (mark === 'selected') {
+      renderer.draw('check', x + cardWidth * .4, y + .001, z - cardLength * .41, .034, .034);
+    }
   }
 
   function drawCardShadow(x, z, rotation) {
-    renderer.draw('shade', x + .004, .0003, z + .006, .101, .141, { rotation });
+    renderer.draw('shade', x + .004, .0003, z + .008, cardWidth * 1.45, cardLength * 1.32, { rotation });
   }
 
   function stack(x, z, rotation, count = 5, pronto = false) {
@@ -413,9 +417,18 @@
 
   function collectionLayout(elapsed) {
     const bersagli = raccoltaInCorso.accelerabile ? apertura.ultimaGiocata.presa : null;
-    return raccoltaInCorso.cards.map(({ from, to, marker, delay }) => {
+    return raccoltaInCorso.cards.map(({ from, to, marker, delay }, index) => {
       const t = Math.max(0, Math.min(1, (elapsed - delay) / flightTime));
-      const { x, y, z, rotation } = interpolate(from, to, ease(t));
+      let pose;
+      if (raccoltaInCorso.rendezvous) {
+        const meeting = { ...raccoltaInCorso.rendezvous, x: raccoltaInCorso.rendezvous.x + index * .008,
+          y: .012 + index * .001, rotation: index * .035 };
+        pose = t < .44 ? interpolate(from, meeting, ease(t / .44))
+          : interpolate(meeting, to, ease((t - .44) / .56));
+      } else {
+        pose = interpolate(from, to, ease(t));
+      }
+      const { x, y, z, rotation } = pose;
       const mark = t === 1 ? null : bersagli?.includes(from.card) ? 'target' : ultimaCalata(from.card) ? 'calata' : null;
       return { face: t >= .84 && !marker ? 'back' : from.card, x, z, rotation, mark, y: y + Math.sin(Math.PI * t) * .056 };
     });
@@ -778,11 +791,14 @@
     let raccolta = null;
     if (presa && !reducedMotion.matches) {
       const sources = centerLayout(apertura.centro).filter(({ card }) => presa.includes(card));
+      const rendezvous = { x: sources.reduce((sum, item) => sum + item.x, 0) / sources.length,
+        z: sources.reduce((sum, item) => sum + item.z, 0) / sources.length };
       const played = { ...origine, card: carta };
       // In una scopa la carta giocata arriva per ultima e resta di traverso sopra le altre.
       if (scopa) sources.push(played);
       else sources.unshift(played);
       raccolta = prepareCollection(apertura, prossima, posto, sources, scopa ? carta : null);
+      raccolta.rendezvous = rendezvous;
     }
     if (posto === 'opponent' && !reducedMotion.matches) {
       mossaAvversario = preparaMossaAvversario(apertura, prossima, origine, raccolta);

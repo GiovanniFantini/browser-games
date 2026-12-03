@@ -1,8 +1,8 @@
 // Sala da gioco in metri, asse Y verticale, Z positivo verso il giocatore.
-const EYE = [0, 4.9, 1.32];
+const EYE = [0, 4.8, 1.10];
 const TARGET = [0, 0.76, 0];
 const SKY = 'linear-gradient(#192633,#101820)';
-const FALLBACK = 'radial-gradient(ellipse 52% 54% at 50% 50%, #2d6065 12%, #19444b 80%, #a28a62 81%, #293440 84%, #232d37 91%, #18212a 92%)';
+const FALLBACK = 'radial-gradient(ellipse 52% 54% at 50% 50%, #264e7b 12%, #142744 80%, #a28a62 81%, #293440 84%, #232d37 91%, #18212a 92%)';
 
 const VERTEX_SHADER = `
   attribute vec3 aPosition;
@@ -38,8 +38,10 @@ const FRAGMENT_SHADER = `
     vec3 normal = normalize(vNormal);
     if (!gl_FrontFacing) normal = -normal;
     if (material < -0.5) {
-      float weave = sin(vPosition.x * 540.0) * sin(vPosition.z * 540.0);
-      surface *= 0.95 + 0.017 * weave + 0.10 * exp(-dot(vPosition.xz,vPosition.xz) * 0.8);
+      float weave = sin(vPosition.x * 510.0 + vPosition.z * 65.0) * sin(vPosition.z * 440.0);
+      surface *= 0.74 + 0.045 * weave + 0.38 * exp(-dot(vPosition.xz,vPosition.xz) * 0.75);
+      vec2 spot = (vPosition.xz - vec2(-0.45, -0.25)) * vec2(0.75, 1.15);
+      surface += vec3(0.018, 0.042, 0.070) * exp(-2.2 * dot(spot, spot));
     } else if (material > 0.5) {
       float along = material > 1.5 ? vPosition.z : vPosition.x;
       float across = material > 1.5 ? vPosition.x : vPosition.z;
@@ -98,9 +100,9 @@ function cameraMatrix(aspect) {
 function buildRoom() {
   const vertices = [];
   const wood = [0.22, 0.17, 0.14];
-  const brass = [0.68, 0.55, 0.37];
+  const brass = [0.76, 0.67, 0.46];
   const leather = [0.15, 0.20, 0.26];
-  const felt = [0.12, 0.35, 0.38];
+  const felt = [0.14, 0.29, 0.49];
   function face(points, color, material = 0) {
     const [a, b, c] = points;
     const normal = unit(cross(subtract(b,a), subtract(c,a)));
@@ -114,11 +116,11 @@ function buildRoom() {
   for (let i = -7; i < 7; i++) {
     for (let j = -5; j < 5; j++) {
       const shade = ((i + j + 12) % 2) * 0.014;
-      floorTile(i * 0.76, j * 0.76, 0.75, 0.75, [0.12 + shade, 0.15 + shade, 0.19 + shade]);
+      floorTile(i * 0.76, j * 0.76, 0.759, 0.759, [0.054 + shade * .2, 0.071 + shade * .2, 0.106 + shade * .2]);
     }
   }
   // Loft ellittici: bordo in noce, modanatura in ottone, bracciolo in pelle e panno.
-  const sides=96;
+  const sides=128;
   function point(index, rx, rz, height, cx=0, cz=0) {
     const angle=index*2*Math.PI/sides;
     return [cx+rx*Math.cos(angle),height,cz+rz*Math.sin(angle)];
@@ -136,7 +138,8 @@ function buildRoom() {
     const rx = 0.39, rz = 0.30;
     ring([rx*.91,rz*.91,.42],[rx,rz,.54],wood,1,x,z);
     ring([rx,rz,.54],[rx*.9,rz*.9,.58],brass,0,x,z);
-    disk(rx*.9,rz*.9,.58,leather,0,x,z);
+    ring([rx*.9,rz*.9,.58],[rx*.82,rz*.82,.59],[.12,.15,.19],0,x,z);
+    disk(rx*.82,rz*.82,.59,[.09,.12,.16],0,x,z);
   }
   ring([2.30,1.41,.63],[2.40,1.48,.76],wood,1);
   ring([2.40,1.48,.76],[2.40,1.48,.777],brass);
@@ -146,7 +149,18 @@ function buildRoom() {
   ring([2.205,1.322,.832],[2.15,1.27,.787],leather);
   ring([2.15,1.27,.787],[2.133,1.258,.782],brass);
   disk(2.133,1.258,.78,felt,-1);
-  ring([1.98,1.127,.782],[1.971,1.118,.782],[.37,.52,.52]);
+  ring([1.98,1.127,.782],[1.971,1.118,.782],[.47,.53,.62]);
+  ring([2.31,1.403,.836],[2.30,1.397,.836],[.40,.56,.77]);
+  // Cucitura in due file nei tratti liberi del bracciolo in pelle.
+  for(let i=0;i<256;i++) {
+    const angle=i*Math.PI/128;
+    for(const radius of [2.242,2.26]) {
+      const depth=radius-0.914;
+      const stitch=(a,r,h)=>[Math.cos(a)*r,.835,Math.sin(a)*h];
+      face([stitch(angle,radius,depth),stitch(angle+.014,radius,depth),
+        stitch(angle+.014,radius+.003,depth+.003),stitch(angle,radius+.003,depth+.003)],[.44,.44,.43]);
+    }
+  }
   // Intarsi romboidali sul bordo del tavolo.
   for(let i=0;i<16;i++) {
     const angle=(i+.5)*Math.PI/8, x=2.27*Math.cos(angle), z=1.38*Math.sin(angle);

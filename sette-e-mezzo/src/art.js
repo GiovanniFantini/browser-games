@@ -134,7 +134,14 @@ function face(id) {
   const suit=suits[Math.floor(id/10)], rank=id%10+1, wild=id===9;
   const corner=indexCorner(rank,suit,wild);
   let subject;
-  if (rank>7) subject=portrait(suit,rank);
+  if (rank>7) {
+    subject=portrait(suit,rank);
+    if (wild) {
+      const rays = Array.from({length:24},(_,i)=>
+        `<path d="M0 -51V-62" transform="rotate(${i*15})" stroke="#ad7335" stroke-width="1.7"/>`).join('');
+      subject = `<g transform="translate(80 125) scale(1 1.24)">${circle(0,0,65,'#efca74','#a77935',2)}${rays}</g>` + subject;
+    }
+  }
   else {
     const shield=rank===1?path('M80 55Q134 73 125 130Q121 169 80 195Q39 169 35 130Q26 73 80 55Z','#f0d9a7',suit.color)
       +path('M80 67Q121 82 115 126Q112 160 80 181Q48 160 45 126Q39 82 80 67Z',null,suit.color,1):'';

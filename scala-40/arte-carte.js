@@ -96,8 +96,8 @@ const ScalaCardArt = (() => {
 
   function index(ctx, rank, suit) {
     ctx.save();
-    ctx.translate(15, 11);
-    ctx.scale(1.65, 1.65);
+    ctx.translate(11, 10);
+    ctx.scale(rank === '10' ? 1.7 : 2.25, 2.25);
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
     for (const digit of rank) {
@@ -105,7 +105,7 @@ const ScalaCardArt = (() => {
       ctx.translate(19, 0);
     }
     ctx.restore();
-    pip(ctx, suit, 25, 61, 1.02);
+    pip(ctx, suit, 28, 72, 1.26);
   }
 
   function portrait(ctx, design, suit) {
@@ -131,7 +131,7 @@ const ScalaCardArt = (() => {
     ctx.translate(width, height);
     ctx.scale(-1, -1);
     // Sample the original index so both corners share the same antialiasing.
-    ctx.drawImage(ctx.canvas, 0, 0, 78, 80, 0, 0, 78, 80);
+    ctx.drawImage(ctx.canvas, 0, 0, 82, 91, 0, 0, 82, 91);
     ctx.restore();
     if (courts[rank]) {
       pair(ctx, () => portrait(ctx, courts[rank], suit));
@@ -199,9 +199,17 @@ const ScalaCardArt = (() => {
     canvas.width = width;
     canvas.height = height;
     const ctx = canvas.getContext('2d');
+    ctx.beginPath();
+    ctx.roundRect(2, 2, width - 4, height - 4, 13);
+    ctx.clip();
     if (rank === 'JOKER') joker(ctx);
     else if (rank) face(ctx, rank, suits[symbol]);
     else back(ctx, pack);
+    ctx.strokeStyle = '#957a55';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.roundRect(3.5, 3.5, width - 7, height - 7, 11.5);
+    ctx.stroke();
     return canvas;
   }
 

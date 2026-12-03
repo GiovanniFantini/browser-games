@@ -141,3 +141,28 @@ dialog p:not(.eyebrow) { font-size:14px; line-height:1.5; margin-top:5px; }
 @media(max-width:1050px) { .layout { grid-template-columns:minmax(0,1fr) 236px; } .workbench { grid-template-columns:1fr; gap:3px; } .hand-caption { display:flex; align-items:center; justify-content:space-between; } .hand-caption>div { display:flex; align-items:baseline; gap:6px; } .hand-caption h2 { font-size:17px; } #role { margin:0; } }
 @media(max-width:740px) { .masthead { min-height:74px; gap:5px; } .brand { gap:5px; } .brand-mark { display:none; } .brand h1 { font-size:21px; } .brand .eyebrow { font-size:8px; } .tools { gap:3px; } .tools button,.back { font-size:11px; padding:4px; } .layout { display:block; height:auto; } .left-column { height:65vh; min-height:415px; grid-template-rows:1fr 112px; } .ledger { margin-top:10px; } .seat { width:78px; } .seat-plaque { min-width:45px; padding:3px 6px; font-size:12px; } #drop-zone { left:18%; right:18%; } .workbench { padding:5px 9px; } .hand-card { max-width:47px; } .center-title { font-size:18px; } .played { width:min(6vw,43px); } }
 @media(prefers-reduced-motion: reduce) { *,*::before,*::after { transition-duration:0s !important; animation-duration:0s !important; } }
+
+/* Placche smaltate del circolo, cartellino del contratto e banco in noce. */
+#arena { background:radial-gradient(ellipse,#1c554b,#0d322e 55%,#443227 56%,#201b18 77%); }
+body { background:radial-gradient(ellipse at 38% 0%,#263d36,transparent 58%),#101d1c; }
+.brand h1 { font-size:clamp(29px,2.4vw,47px); }
+.seat-plaque { background:linear-gradient(145deg,#244b48,#122e2c); border:1px solid #ac9771; border-radius:4px; min-width:85px; padding:5px 13px; font-size:clamp(16px,1.3vw,23px); }
+.seat.active .seat-plaque { background:#f0d7a0; border-color:#ffe8b7; color:#272c23; }
+.seat.active .seat-plaque::before { background:#3e4935; }
+.seat-detail { font-weight:500; color:#f9f0d7; }
+.seat-pennant { position:absolute; top:100%; left:50%; transform:translateX(-50%); white-space:nowrap; padding:3px 9px; color:#252e29; background:#f0dfb8; font:600 clamp(10px,.82vw,15px)/1.2 var(--sans); border-radius:2px; box-shadow:0 2px 6px #0006; }
+.seat-pennant.team { background:#f0d38b; color:#342d1e; }
+.seat-pennant.team::before { content:'◆'; margin-right:4px; font-size:.8em; }
+#contract-ticket { position:absolute; left:50%; top:3%; transform:translateX(-50%); display:flex; align-items:center; gap:7px; color:#342b20; background:linear-gradient(110deg,#f9eed1,#dcc79c); border:1px solid #aa9566; border-radius:3px; padding:5px 8px; box-shadow:1px 3px 9px #241e19a8; min-width:max-content; }
+#contract-ticket img { width:29px; height:29px; }
+.ticket-caption { display:grid; }
+.ticket-caption small { text-transform:uppercase; font:650 8px/1.5 var(--sans); letter-spacing:.14em; }
+.ticket-caption strong { font:600 clamp(12px,.98vw,17px)/1.2 var(--serif); }
+.ticket-points { border-left:1px solid #a48e67; padding-left:7px; font:600 clamp(12px,1vw,17px) var(--serif); }
+.bid-rank { display:grid; place-items:center; width:clamp(48px,4.6vw,75px); aspect-ratio:.72; margin:0 auto 9px; background:repeating-linear-gradient(45deg,transparent 0 7px,#8c542a10 7px 8px),#f6e8c7; color:#723829; border:4px double #9f7959; border-radius:5px; box-shadow:1px 3px 0 #c6b189,1px 6px 12px #102e2899; font:600 clamp(29px,2.8vw,48px) var(--serif); text-shadow:none; transform:rotate(-5deg); }
+.played { width:clamp(51px,min(5.55vw,9.3vh),99px); }
+.played.called-card img { outline:2px solid #ffdc84; outline-offset:2px; }
+.workbench { background:repeating-linear-gradient(2deg,transparent 0 6px,#c4966110 7px,transparent 9px 16px),linear-gradient(#49392b,#302b24); }
+.hand-card { width:min(11.9%,11.2vh); }
+#role:not(:empty) { display:inline-block; padding:4px 8px; color:#ffedc3; border:1px solid #a19169; border-radius:3px; }
+@media(max-width:740px) { .brand h1{font-size:21px;} .seat-plaque{min-width:45px;padding:3px 6px;font-size:12px;} #contract-ticket{top:1%;padding:2px 4px;gap:3px;} #contract-ticket img{width:18px;height:18px;} .ticket-caption small{display:none;} .ticket-caption strong,.ticket-points{font-size:10px;} .played{width:min(7vw,47px);} }

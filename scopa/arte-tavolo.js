@@ -24,9 +24,9 @@ function createScopaArt() {
     ctx.roundRect(1, 1, 1118, 718, 79);
     ctx.clip();
     const finish = ctx.createLinearGradient(0, 0, 90, 720);
-    finish.addColorStop(0, '#4d3023');
-    finish.addColorStop(.52, '#995c32');
-    finish.addColorStop(1, '#694127');
+    finish.addColorStop(0, '#ab7752');
+    finish.addColorStop(.52, '#d4ab78');
+    finish.addColorStop(1, '#b5865c');
     ctx.fillStyle = finish;
     ctx.fillRect(0, 0, 1120, 720);
     const random = noise(21);
@@ -53,9 +53,9 @@ function createScopaArt() {
     ctx.roundRect(1, 1, 1098, 698, 55);
     ctx.clip();
     const light = ctx.createRadialGradient(530, 240, 40, 550, 350, 650);
-    light.addColorStop(0, '#3c624f');
-    light.addColorStop(.55, '#2b503f');
-    light.addColorStop(1, '#172f27');
+    light.addColorStop(0, '#729077');
+    light.addColorStop(.55, '#567860');
+    light.addColorStop(1, '#3e5b49');
     ctx.fillStyle = light;
     ctx.fillRect(0, 0, 1100, 700);
     const random = noise(33);
@@ -63,23 +63,24 @@ function createScopaArt() {
       ctx.fillStyle = i % 2 ? '#f5efc015' : '#0c211d2b';
       ctx.fillRect(random() * 1100, random() * 700, 1 + random() * 2, 1);
     }
-    ctx.strokeStyle = '#091d16';
+    ctx.strokeStyle = '#334f40';
     ctx.lineWidth = 9;
     ctx.stroke();
-    ctx.strokeStyle = '#bea67057';
+    ctx.strokeStyle = '#f1e4bb9e';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
     ctx.roundRect(17, 17, 1066, 666, 43);
     ctx.stroke();
 
-    ctx.strokeStyle = '#ddc48a65';
+    ctx.strokeStyle = '#efe7c866';
     ctx.lineWidth = 2;
-    for (const [x, y, dx, dy] of [[193, 172, 1, 1], [907, 172, -1, 1], [193, 528, 1, -1], [907, 528, -1, -1]]) {
-      ctx.beginPath();
-      ctx.moveTo(x, y + dy * 18);
-      ctx.lineTo(x, y);
-      ctx.lineTo(x + dx * 22, y);
-      ctx.stroke();
+    // Motivo a spiga ricamato negli angoli, lontano dalle carte.
+    for (const [x, y, dx, dy] of [[37, 36, 1, 1], [1063, 36, -1, 1], [37, 664, 1, -1], [1063, 664, -1, -1]]) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(dx, dy);
+      ctx.stroke(new Path2D('M0 72 Q2 5 87 0 M4 42 Q15 36 20 26 Q8 28 4 42 M14 23 Q24 22 33 12 Q22 13 14 23 M35 10 Q51 15 61 5 Q46 4 35 10'));
+      ctx.restore();
     }
   });
 
@@ -159,6 +160,18 @@ function createScopaArt() {
 
   return {
     wood, felt, back, opponent, shade,
+    check: raster(64, 64, ctx => {
+      ctx.fillStyle = '#204a42';
+      ctx.strokeStyle = '#fff6db';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.arc(32, 32, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.lineWidth = 6;
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.stroke(new Path2D('M17 33 27 43 47 21'));
+    }),
     target: cardMark('#f3c76d', 3),
     selected: cardMark('#8cdff9', 1),
     calata: cardMark('#e7c5ff', 1),

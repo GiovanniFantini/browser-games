@@ -21,6 +21,7 @@ let muted = false;
 let demo;
 const seatKeys = [];
 let handKey = '';
+let dealtHand = null;
 const titles = { bet1:'Prima puntata', bet2:'Seconda puntata', draw:'Cambio', result:'Mano conclusa', finished:'Sessione conclusa' };
 try { muted = localStorage.getItem('poker-mute') === '1'; } catch {}
 
@@ -117,7 +118,12 @@ function renderHand() {
       card.setAttribute('aria-label',label);card.title=label;
       card.style.setProperty('--index',i);card.append(image(folded?null:id));return card;
     }));
-    group.classList.remove('new-deal');void group.offsetWidth;group.classList.add('new-deal');
+    group.classList.remove('new-deal');
+    if (dealtHand !== view.handNumber) {
+      dealtHand = view.handNumber;
+      void group.offsetWidth;
+      group.classList.add('new-deal');
+    }
   }
   const marks = highlights(0);
   for(const card of group.children){
@@ -244,6 +250,29 @@ function animateMove(old,action){
     });
   }
   if(action.type==='draw'&&action.cards.length){
+    if (action.seat === 0) {
+      const slots = [...$('#hand').children];
+      for (const [i, id] of old.players[0].cards.entries()) {
+        if (!action.cards.includes(id)) continue;
+        const slot = slots[i];
+        const frame = slot.getBoundingClientRect();
+        const outgoing = image(id);
+        outgoing.setAttribute('aria-hidden', 'true');
+        Object.assign(outgoing.style, {
+          position: 'fixed', pointerEvents: 'none', zIndex: 5,
+          left: frame.x+'px', top: frame.y+'px', width: frame.width+'px', height: frame.height+'px',
+        });
+        document.body.append(outgoing);
+        const discard = outgoing.animate([
+          { transform: 'translateY(-44%)', opacity: 1 },
+          { transform: 'translateY(-100%) scale(.78)', opacity: 0 },
+        ], { duration: 230, easing: 'ease-in', fill: 'both' });
+        discard.onfinish = discard.oncancel = () => outgoing.remove();
+        slot.animate([{ transform: 'translateY(-85%)', opacity: 0 }, { opacity: 1 }],
+          { duration: 260, delay: 210, easing: 'ease-out', fill: 'backwards' });
+      }
+      return;
+    }
     const source=$('#pot-zone').getBoundingClientRect();
     const target=(action.seat===0?$('#hand'):$('#seat-'+action.seat+' .fan')).getBoundingClientRect();
     const x=source.x+source.width/2,y=source.y+source.height/2;

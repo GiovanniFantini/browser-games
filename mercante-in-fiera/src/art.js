@@ -108,21 +108,53 @@ function imageUrl(title, artwork) {
   const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="164" viewBox="0 0 120 164" role="img"><title>'+title+'</title>'+paperStock+artwork+'</svg>'
   return 'data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg)
 }
+// Small details at the edges identify the setting without covering the silhouette.
+const vignette = {
+  stage: path('M7 23H25Q21 39 9 50L14 56 7 76ZM113 23H96Q100 38 111 47L107 53 114 72Z',red),
+  sky: path('M6 48Q9 44 14 46Q18 39 23 45Q28 44 31 50H6ZM88 61Q91 54 96 58Q100 49 105 57Q111 54 114 62Z',paper),
+  water: path('M5 103Q13 95 21 103T37 103M82 105Q90 97 98 105T114 105M8 111Q16 103 24 111M89 113Q97 105 105 113'),
+  fair: path('M6 42Q22 38 34 31M16 40L20 46 23 37M26 36L31 40 33 32M87 31Q102 39 115 38M95 35L98 43 103 37'),
+  workshop: path('M8 55V48L14 42M8 60V58M107 53L111 56V70M106 100L111 96V89')+circle(13,99,3,'none')+circle(105,44,2,'none'),
+  orchard: path('M8 96Q18 81 13 68M12 85Q6 83 7 76Q14 79 12 85ZM15 78Q20 78 21 69Q16 70 15 78ZM110 82Q101 68 108 54M105 69Q101 69 98 61Q105 61 105 69ZM106 61Q114 58 113 53Q107 54 106 61Z')
+}
+const settings = [
+  'fair','sky','stage','sky','water','orchard','orchard','workshop',
+  'sky','water','stage','workshop','workshop','stage','fair','stage',
+  'stage','sky','fair','sky','workshop','water','stage','fair',
+  'stage','workshop','water','sky','fair','workshop','orchard','orchard',
+  'workshop','workshop','water','stage','stage','water','fair','fair'
+]
 function face([name, drawing], id) {
-  const palette = [red,teal,blue,'#87642f']
-  const tint = palette[id%palette.length]
+  // Each pair is a flat lithographic ink and its pale companion stock.
+  const editions = [
+    ['#923e33','#eec2a4'], ['#1c5f60','#a9cebc'], ['#285272','#afcbcf'],
+    ['#74475a','#dfb8b2'], ['#585331','#d8cc99'], ['#94502b','#f1cb85']
+  ]
+  const [inkColour, wash] = editions[id % editions.length]
   const number = String(id+1).padStart(2,'0')
-  const numeral = lettering(13,17,9,number,'fill="'+tint+'" font-family="Georgia,serif" font-weight="bold"')
-  const frame = rect(0,0,120,164,paper,7)+rect(0,0,120,164,'url(#paper)',7)+
-    '<g fill="none" stroke="'+tint+'"><rect x="4" y="4" width="112" height="156" rx="4"/><path d="M8 24h104M8 125h104M9 151h102" stroke-width=".6"/></g>'
-  const sky = '<g stroke="'+tint+'" opacity=".22" stroke-width=".5">'+ray(64,path('M60 36V30'),60,77)+'</g>'
-  const ground = '<g stroke="'+tint+'" opacity=".27">'+repeat(6,i=>path('M'+(26+i*4)+' '+(117+i*.65)+'h'+(64-i*8)))+'</g>'
-  const body = '<g transform="translate(12 27) scale(.96)" stroke="'+ink+'" stroke-width="1.55" stroke-linecap="round" stroke-linejoin="round">'+drawing+'</g>'
-  const header = numeral+lettering(60,16.3,5.6,'F I E R A','text-anchor="middle" fill="'+tint+'" font-family="Georgia,serif"')+
-    group('translate(107 13)',star(0,0,.57,tint))
-  const footer = lettering(60,140.5,Math.min(11.9,178/name.length),name,'font-family="Georgia,serif" font-weight="bold" fill="'+ink+'" text-anchor="middle"')+
-    '<g fill="'+tint+'"><path d="M48 154h8v.8h-8zm16 0h8v.8h-8z"/>'+star(60,154.6,.4,tint)+'</g>'
-  return imageUrl(name,frame+sky+ground+body+header+footer)
+  const arch = 'M6 119V49Q6 21 32 21H88Q114 21 114 49V119Z'
+  const field = rect(0,0,120,164,paper,7)+rect(3,3,114,158,inkColour,5)+
+    '<defs><clipPath id="window"><path d="'+arch+'"/></clipPath></defs>'+
+    '<g clip-path="url(#window)">'+rect(5,20,110,100,wash)+
+    circle(61,74,37,'#fff0c8')+
+    '<g fill="'+inkColour+'" opacity=".15">'+repeat(12,i=>group('rotate('+i*30+' 61 74)',path('M61 74L51 -10H62Z',inkColour)))+'</g>'+
+    '<g stroke="'+inkColour+'" stroke-width="1" opacity=".58">'+vignette[settings[id]]+'</g>'+
+    path('M4 109Q37 99 60 105T116 101V121H4Z',inkColour)+'</g>'+
+    '<path d="'+arch+'" fill="none" stroke="'+paper+'" stroke-width="1"/>'+
+    rect(6,123,108,33,paper,2)
+  const drawingLayer = '<g transform="translate(12 27) scale(.96)" stroke="'+ink+'" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">'+drawing+'</g>'
+  const header = lettering(10,15.7,8,number,'fill="'+paper+'" font-family="Georgia,serif" font-weight="bold"')+
+    lettering(60,15.7,5.8,'F I E R A','fill="'+paper+'" text-anchor="middle" font-family="Georgia,serif"')+
+    star(106,12.5,.57,paper)
+  const words = name.split(' ')
+  let split = 1
+  for(let i=2;i<words.length;i++){
+    const longest = at=>Math.max(words.slice(0,at).join(' ').length,words.slice(at).join(' ').length)
+    if(longest(i)<longest(split))split=i
+  }
+  const lines = name.length>15 ? [words.slice(0,split).join(' '),words.slice(split).join(' ')] : [name]
+  const footer = lines.map((line,i)=>lettering(60,lines.length===1?143.4:135.9+i*13,Math.min(14,167/line.length),line,'font-family="Georgia,serif" font-weight="bold" fill="'+ink+'" text-anchor="middle"')).join('')
+  return imageUrl(name,field+drawingLayer+header+footer+rect(0,0,120,164,'url(#paper)',7))
 }
 function back(deck) {
   const colour = deck === 0 ? '#933c38' : '#225e63'

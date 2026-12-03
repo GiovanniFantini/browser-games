@@ -53,7 +53,11 @@ void main() {
   } else if (finish.x < 2.5) {
     float fiber = noiseAt(p * vec2(2.8, 7.3)) + .4*noiseAt(p*vec2(8.7,2.4));
     float nap = noiseAt(p * .052) + .4*noiseAt(p*.28);
-    c = vec3(.113,.314,.241) + (.025*nap + .028*fiber) * vec3(.79,1.,.87);
+    // Velluto petrolio con un filetto in ottone opaco intorno alle prese.
+    float ring = length(p / vec2(.63,.39));
+    float stamp = 1. - smoothstep(.001,.006,abs(ring-1.));
+    c = vec3(.067,.262,.248) + (.036*nap + .032*fiber) * vec3(.74,1.,.92);
+    c = mix(c,vec3(.62,.54,.35),stamp*.32);
   } else if (finish.x < 3.5) {
     float shine = .62 + .38 * (.5+.5*cos(p.x*3.1 + p.y*4.6));
     c = vec3(.84,.65,.36)*shine + noiseAt(uv*vec2(.4,8.))*.045;

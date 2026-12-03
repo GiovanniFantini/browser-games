@@ -56,7 +56,16 @@ function renderSeat(seat) {
   title.append(node('span','seat-name',player.name),node('span','funds',player.balance+' g.'));
   const fan = node('div','fan');
   fan.setAttribute('aria-label','Carte di '+player.name);
-  for (const id of player.cards) fan.append(card(id));
+  for (const id of player.cards) {
+    const face = card(id);
+    if (id === 9 && player.wildHalf > 0) {
+      const holder = node('span','wild-card');
+      const value = node('span','wild-value',half(player.wildHalf));
+      value.setAttribute('aria-hidden','true');
+      holder.append(face,value);
+      fan.append(holder);
+    } else fan.append(face);
+  }
   const meta = node('div','seat-meta');
   const parts = [];
   if(seat !== view.bank) parts.push('Posta '+player.bet);
@@ -108,6 +117,7 @@ function render() {
   set('#round','Giro '+round+' / 8');set('#ledger-round','Giro '+round);set('#phase',phaseNames[phase]);
   set('#kicker','Banco di '+view.players[bank].name);
   set('#escrow',view.escrow);
+  $('#bank-tray').dataset.bank = bank;
   for(let seat=0;seat<4;seat++)renderSeat(seat);
   const terminal=phase==='result'||phase==='finished', paying=phase==='pay';
   let heading=phaseNames[phase], message='';
@@ -160,12 +170,12 @@ function animateToken(from,to,element,delay=0){
 }
 function animateAction(old,action){
   const pay=view.payments.length>old.payments.length?view.payments.at(-1):null;
-  if(action.type==='bet')animateToken($('#seat-'+action.seat+' .seat-head'),$('#escrow'),node('span','coin',action.amount));
+  if(action.type==='bet')animateToken($('#seat-'+action.seat+' .seat-head'),$('#bank-tray'),node('span','coin',action.amount));
   const shoe=$('#deck').hidden?$('#arena .center'):$('#deck');
   if(old.phase==='bet'&&view.phase!=='bet'){
     view.players.forEach((p,i)=>{if(p.cards.length)animateToken(shoe,$('#seat-'+i+' .fan'),card(null),i*65);});
   }else if(action.type==='hit')animateToken(shoe,$('#seat-'+action.seat+' .fan'),card(null));
-  if(pay){const winner=pay.delta>0?pay.seat:view.bank;animateToken($('#escrow'),$('#seat-'+winner+' .seat-head'),node('span','coin',pay.delta>0?pay.stake+pay.delta:pay.stake));}
+  if(pay){const winner=pay.delta>0?pay.seat:view.bank;animateToken($('#bank-tray'),$('#seat-'+winner+' .seat-head'),node('span','coin',pay.delta>0?pay.stake+pay.delta:pay.stake));}
 }
 function canSchedule(){return !closed&&!document.hidden&&!document.querySelector('dialog[open]')&&!retry;}
 function schedule(){

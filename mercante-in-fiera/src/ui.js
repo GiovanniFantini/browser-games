@@ -139,7 +139,7 @@ function renderPrizes(){
   previousPrizeKey=key;
   $('#prizes').replaceChildren(...view.prizes.map((prize,index)=>{
     const known=prize.card!==null;
-    const node=element(known?'button':'div','prize');
+    const node=element(known?'button':'div',known?'prize open':'prize sealed');
     const description=known?cardName(prize.card):'Carta premio coperta';
     const amount=prize.amount===null?['20%','30%','Residuo'][index]:prize.amount+' g.';
     node.append(picture(known?cardImage(prize.card):backImage(1),description),element('span','',amount));
@@ -186,11 +186,11 @@ function updateWallet(){
 function phaseInfo(){
   const {phase,bid,leader,prizes,eliminated,lastAward}=view;
   if(phase==='auction')return ['Banco d’asta','Lotto '+view.lotNumber+' di '+view.totalLots,'Lotto '+String(view.lotNumber).padStart(2,'0'),bid?bid+' gettoni · '+person(leader):'Apertura a 1 gettone',humanTurn()?'Tocca a te. Prepara un’offerta o passa per questo lotto.':person(view.turn)+' valuta il lotto.'];
-  if(phase==='award')return ['Banco d’asta','Lotto '+view.lotNumber+' di '+view.totalLots,lastAward.owner===null?'Lotto senza offerte':'Aggiudicato!',lastAward.amount?lastAward.amount+' gettoni · '+person(lastAward.owner):'Ripartizione gratuita',lastAward.owner===null?'Le tre figure vanno a '+lastAward.owners.map(person).join(', ')+'.':person(lastAward.owner)+' riceve le tre figure. Il banco incassa '+lastAward.amount+' gettoni.'];
+  if(phase==='award')return ['Banco d’asta','Lotto '+view.lotNumber+' di '+view.totalLots,lastAward.owner===null?'Lotto senza offerte':'Aggiudicato!',lastAward.amount?lastAward.amount+' gettoni · '+person(lastAward.owner):'Ripartizione gratuita',lastAward.owner===null?'Le tre figure vanno a '+lastAward.owners.map(person).join(', ')+'.':(lastAward.owner===0?'Ricevi':person(lastAward.owner)+' riceve')+' le tre figure. Il banco incassa '+lastAward.amount+' gettoni.'];
   if(phase==='elimination')return ['Secondo mazzo',eliminated.length+' di 37 eliminate','Le eliminazioni',eliminated.length?cardName(eliminated.at(-1)):'37 carte da voltare',eliminated.length?'Figura eliminata dall’album di '+person(ownerOf(eliminated.at(-1)))+'.':'Le tre carte premio sono al sicuro. Volta la prima carta del secondo mazzo.'];
   const revealed=prizes.filter(p=>p.card!==null);
   const last=revealed.at(-1);
-  if(phase==='prizes')return ['Il montepremi',revealed.length+' di 3 premi','Le figure premiate',last?cardName(last.card):cardName(eliminated.at(-1)),last?person(last.owner)+' riceve '+last.amount+' gettoni.':'Ultima figura eliminata dall’album di '+person(ownerOf(eliminated.at(-1)))+'. Scopri il primo premio.'];
+  if(phase==='prizes')return ['Il montepremi',revealed.length+' di 3 premi','Le figure premiate',last?cardName(last.card):cardName(eliminated.at(-1)),last?(last.owner===0?'Ricevi':person(last.owner)+' riceve')+' '+last.amount+' gettoni.':'Ultima figura eliminata dall’album di '+person(ownerOf(eliminated.at(-1)))+'. Scopri il primo premio.'];
   const best=Math.max(...view.players.map(p=>p.balance));
   const winners=view.players.filter(p=>p.balance===best);
   return ['Chiusura della fiera','3 premi assegnati','La fiera è conclusa',winners.map(p=>p.name).join(' e ')+' · '+best+' gettoni','Ultimo premio a '+person(last.owner)+', '+last.amount+' gettoni. '+(winners.length>1?'Primo posto condiviso.':'Primo posto a '+winners[0].name+'.')];
@@ -203,7 +203,15 @@ function renderLot(){
     let cards;
     if(phase==='auction'||phase==='award')cards=view.lot.map(id=>figure(id,'figure'));
     else if(eliminated.length&&(phase==='elimination'||(phase==='prizes'&&prizes[0].card===null)))cards=[figure(eliminated.at(-1),'figure')];
-    else cards=prizes.filter(p=>p.card!==null).map(p=>figure(p.card,'figure'));
+    else {
+      const known=prizes.filter(prize=>prize.card!==null);
+      const prize=known.at(-1);
+      cards=prize ? ['Busta '+known.length, (prize.owner===0?'Il tuo album':'Album di '+person(prize.owner))].map(label=>{
+        const exhibit=element('div','exhibit');
+        exhibit.append(figure(prize.card,'figure'),element('span','exhibit-label',label));
+        return exhibit;
+      }) : [];
+    }
     if(phase==='elimination'||phase==='prizes'){
       const back=element('button','figure');back.dataset.draw='';back.setAttribute('aria-label','Volta la prossima carta');back.append(picture(backImage(1)));cards.push(back);
     }

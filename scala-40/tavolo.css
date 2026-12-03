@@ -13,8 +13,8 @@ body { margin: 0; }
   grid-template-columns: 1fr auto 1fr;
   align-items: center;
   gap: .75rem;
-  background: #211b17;
-  border-bottom: 1px solid #795e41;
+  background: linear-gradient(90deg, #1d2324, #322b26 50%, #1d2324);
+  border-bottom: 1px solid #947453;
 }
 h1 {
   margin: 0;
@@ -31,8 +31,9 @@ a:focus-visible { outline: 2px solid #edcc91; outline-offset: 5px; }
   display: grid;
   place-items: center;
   background:
-    radial-gradient(ellipse at 50% 3%, #c394532c, transparent 53%),
-    linear-gradient(180deg, #0d1110c9 0%, #21160c15 16%, #1c1514 82%),
+    radial-gradient(ellipse at 25% -12%, #edbc784f, transparent 49%),
+    radial-gradient(ellipse at 82% 10%, #9a76402e, transparent 36%),
+    linear-gradient(180deg, #241f22b0 0%, #21160c15 16%, #131c1c 81%),
     repeating-linear-gradient(90deg, #40332a 0 2px, #2c231e 2px 6px, #4a3b2e 6px 8px, #383029 8px 142px, #211c1a 142px 146px);
 }
 .scene {
@@ -51,6 +52,7 @@ canvas[data-hand="insert"] { cursor: pointer; }
 canvas:not([data-webgl="ready"]) ~ .label:not(.sample) { visibility: hidden; }
 canvas:not([data-webgl="ready"]) ~ :is(.hand-hint, .turn-hint) { visibility: hidden; }
 canvas:not([data-webgl="ready"]) ~ :is(.meld-check, .meld-jokers, .attachment-targets, .opening-zone) { visibility: hidden; }
+canvas[data-reordering] ~ :is(.meld-check, .opening-zone, .hand-hint, .turn-hint) { visibility: hidden; }
 .label[data-covered] { visibility: hidden; }
 .label {
   position: absolute;

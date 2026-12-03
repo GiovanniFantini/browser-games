@@ -423,9 +423,21 @@ async function playCard(seat, id, from) {
       render();
       function collect() {
         exposure = null;
-        motion = null;
-        if (trick.draws.length && !reducedMotion.matches) presentDraws(before, trick.draws, finish);
-        else finish();
+        function landedInPile() {
+          motion = null;
+          if (trick.draws.length && !reducedMotion.matches) presentDraws(before, trick.draws, finish);
+          else finish();
+        }
+        if (reducedMotion.matches) return landedInPile();
+        byId('trick-lead').hidden = byId('trick-reply').hidden = true;
+        const start = presentationTime();
+        function gather(now) {
+          motion.collect = Math.min(1, (presentationTime(now) - start) / 240);
+          paint();
+          if (motion.collect < 1) animation = requestAnimationFrame(gather);
+          else landedInPile();
+        }
+        animation = requestAnimationFrame(gather);
       }
       exposure = { end: presentationTime() + trickDuration, collect };
       scheduleCollection();

@@ -3,8 +3,8 @@
 // Esportazioni locali per la scena Briscola.
 // Y sale, X punta a destra, Z verso il giocatore. Le misure sono in metri.
 export const briscolaCamera = (() => {
-  const y = 1.42;
-  const z = 1.23;
+  const y = 1.39;
+  const z = 1.07;
   const distance = Math.hypot(y, z);
   const sin = y / distance;
   const cos = z / distance;

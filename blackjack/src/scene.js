@@ -79,8 +79,8 @@ function cameraMatrix(aspect) {
   const back = unit(subtract(EYE, TARGET));
   const right = unit(cross([0, 1, 0], back));
   const up = cross(back, right);
-  const scaleY = 2.82;
-  const scaleX = 1.70 * Math.min(1.16, Math.max(0.90, 1.65 / aspect));
+  const scaleY = 3.14;
+  const scaleX = 1.92 * Math.min(1.16, Math.max(0.90, 1.65 / aspect));
   const near = 0.1;
   const far = 30;
   const depth = (far + near) / (near - far);
@@ -100,7 +100,7 @@ function buildRoom() {
   const wood = [0.235, 0.131, 0.093];
   const brass = [0.69, 0.54, 0.32];
   const leather = [0.13, 0.16, 0.15];
-  const felt = [0.09, 0.31, 0.295];
+  const felt = [0.046, 0.35, 0.245];
   function face(points, color, material = 0) {
     const [a, b, c] = points;
     const normal = unit(cross(subtract(b,a), subtract(c,a)));
@@ -126,8 +126,8 @@ function buildRoom() {
     const angle=index*2*Math.PI/sides;
     let x = Math.cos(angle), z = Math.sin(angle);
     if (cx === 0 && cz === 0 && z < 0) {
-      x = Math.sign(x) * Math.pow(Math.abs(x), 0.65);
-      z = -Math.pow(-z, 0.55);
+      x = Math.sign(x) * Math.pow(Math.abs(x), 0.55);
+      z = -Math.min(0.84, Math.pow(-z, 0.43));
     }
     return [cx+rx*x,height,cz+rz*z];
   }
@@ -153,6 +153,14 @@ function buildRoom() {
   ring([2.15,1.27,.787],[2.133,1.258,.782],brass);
   disk(2.133,1.258,.78,felt,-1);
   ring([2.02,1.166,.782],[2.015,1.161,.782],[.36,.41,.30]);
+  // L'arco della serigrafia segue il semicerchio dei tre posti.
+  for (const [radius, ink] of [[1.84,[.72,.63,.40]], [1.87,[.40,.53,.36]]]) {
+    const rz = radius * .55;
+    for (let i=4; i<44; i++) {
+      face([point(i,radius,rz,.784), point(i+1,radius,rz,.784),
+        point(i+1,radius-.006,rz-.006,.784), point(i,radius-.006,rz-.006,.784)], ink);
+    }
+  }
   // Filetto d'ottone e gruppi di tre intarsi seguono la curvatura del poggiapolsi.
   for(let i=0;i<12;i++) {
     for (const offset of [-0.48,0,0.48]) {

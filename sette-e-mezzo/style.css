@@ -19,3 +19,29 @@ main{width:min(97%,1730px);margin:auto}button,a{font:inherit;color:inherit}butto
 @media(max-width:850px){.layout{grid-template-columns:minmax(0,1fr) 215px;gap:7px}.guests{left:2%;right:2%;gap:2%}.ledger-head{padding:7px 5%}.seat{padding-inline:1px}}
 @media(max-width:690px){main{width:96%}.mast{min-height:70px;grid-template-columns:auto 1fr auto;gap:6px}.brand{justify-self:center;gap:5px}.brand h1{font-size:1.6rem}.brand small{font-size:.46rem}.brand-seal{width:28px;height:32px;font-size:1rem}.mast nav{gap:2px}.mast a,.mast nav button{font-size:.64rem}.mast #restart{font-size:1rem}.layout{display:flex;flex-direction:column;height:auto;min-height:0;margin-top:8px}#arena{height:clamp(440px,65vh,560px);flex:none}.ledger{overflow:visible}.ledger section{padding:10px 4%}.chips{max-width:360px}.guests{top:12%;height:30%;gap:1%}.seat-meta,.score,.funds{font-size:.61rem}.seat.human{left:12%;right:12%}.center{gap:10px}.seat-head{gap:2px}.role{font-size:.46rem}.arena-head{font-size:.54rem}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation-duration:.01ms!important;transition-duration:.01ms!important}}
+/* Le targhette, il piatto del banco e le mani occupano tre piani distinti. */
+.guests { --seat-gap:4%; gap:var(--seat-gap); top:15%; height:27%; }
+.seat, .seat.human { background:none; border:0; border-radius:0; }
+.seat-head { color:#ffe5b6; background:linear-gradient(180deg,#65442c,#34251c); border:1px solid #986d43; border-radius:4px; padding:4px 11px; box-shadow:0 2px 3px #1f190f55; }
+.bank .seat-head { border-color:#e4bb70; }
+.seat.active .seat-head { box-shadow:0 0 0 2px #e0b872; }
+.seat.human { bottom:4%; height:30%; }
+.seat-meta, .score { background:#303522e3; }
+.score { font:700 clamp(.85rem,1vw,1.2rem) Georgia,serif; padding:2px 10px; }
+.seat .fan { --card-h:105px; --card-w:68px; }
+.human .fan { --card-h:140px; --card-w:92px; }
+.fan:empty:after { border:0; }
+.fan .wild-card { display:inline-flex; position:relative; min-width:0; height:min(100%,var(--card-h)); max-width:var(--card-w); z-index:1; }
+.wild-card img { height:100%; width:100%; object-fit:contain; }
+.wild-value { position:absolute; bottom:10%; left:50%; transform:translateX(-50%); background:#702f30; color:#ffdf91; border:1px solid #edcb89; padding:0 .4em; border-radius:6px; box-shadow:0 2px 3px #47301170; font:700 clamp(.8rem,1.3vw,1.4rem) Georgia,serif; }
+#bank-tray { position:absolute; width:clamp(62px,7vw,104px); height:23px; left:50%; top:-26px; transform:translateX(-50%); transition:left .45s ease-out; pointer-events:none; border:2px solid #ba8f54; border-radius:48%; box-shadow:inset 0 2px 4px #473321,0 3px #493721,1px 6px 5px #261d1790; background:radial-gradient(ellipse,#705536 45%,#daa865 77%,#9a7344); display:flex; align-items:center; justify-content:center; gap:1px; }
+#bank-tray[data-bank="1"] { left:calc(50% - (100% + var(--seat-gap))/3); }
+#bank-tray[data-bank="3"] { left:calc(50% + (100% + var(--seat-gap))/3); }
+#bank-tray i { width:20%; height:46%; border-radius:50%; background:#37564c; border:1px dashed #decaa1; box-shadow:0 2px #253c34,0 3px #dfca86,0 5px #284335; transform:translateY(-3px); }
+#bank-tray i:nth-child(2) { background:#974934; transform:translateY(-5px); box-shadow:0 2px #723926,0 3px #dbc38f,0 5px #783c29,0 7px #c19e6b; }
+#bank-tray i:nth-child(3) { background:#ae8144; }
+.chip { background-image:radial-gradient(ellipse at 38% 30%,#ffffff38 1%,transparent 55%); box-shadow:inset 0 0 0 1px #e5ce9c90,0 3px #765e3e; }
+@media(min-height:900px){.seat .fan{--card-h:139px;--card-w:90px}.human .fan{--card-h:170px;--card-w:110px}}
+@media(max-width:850px){.guests{--seat-gap:2%}.seat-head{padding:3px 5px}}
+@media(max-width:690px){.guests{--seat-gap:1%;top:15%;height:28%}.seat .fan{--card-w:50px;--card-h:77px}.human .fan{--card-w:66px;--card-h:100px}#bank-tray{height:16px;top:-19px}.seat-head{padding:2px}.score{font-size:.72rem}}
+@media(prefers-reduced-motion:reduce){#bank-tray{transition:none}}

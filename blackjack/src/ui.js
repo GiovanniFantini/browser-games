@@ -53,11 +53,29 @@ function fitCards() {
     fan.style.setProperty('--overlap',Math.max(0,width-step)+'px');
   });
 }
-function handLabel(h) {
-  if (!h.cards.length) return 'Posta '+h.stake;
-  const total = h.natural ? 'Naturale' : h.total+(h.soft?' morbido':'');
-  const label = h.outcome ? reasons[h.outcome.reason] : h.status === 'stood' ? 'sta' : '';
-  return [total, h.natural && label === 'Naturale' ? '' : label, h.doubled ? 'raddoppio '+h.stake : 'posta '+h.stake].filter(Boolean).join(' · ');
+function handDetails(hand, divided, index, available) {
+  const info = make('div','hand-info');
+  if (divided) info.append(make('span','lane-number','Mano '+(index+1)));
+  if (hand.cards.length) {
+    const total = hand.natural ? 'Naturale' : hand.total+(hand.soft?' morbido':'');
+    const result = hand.outcome ? reasons[hand.outcome.reason] : hand.status === 'stood' ? 'Sta' : '';
+    info.append(make('strong','hand-total',total));
+    if (result && result !== total) info.append(make('span','hand-result',result));
+  } else if (!hand.stake) {
+    info.append(make('span','waiting',available?'In attesa':'Fuori dal giro'));
+  }
+  if (hand.stake) {
+    const stake = make('span','stake');
+    const unit = hand.doubled ? hand.stake / 2 : hand.stake;
+    stake.setAttribute('aria-label',(hand.doubled?'Posta raddoppiata ':'Posta ')+hand.stake);
+    for (let i=0; i<(hand.doubled?2:1); i++) {
+      const token = make('span','stake-token',unit);
+      token.setAttribute('aria-hidden','true');
+      stake.append(token);
+    }
+    info.append(stake);
+  }
+  return info;
 }
 function renderSeat(seat) {
   const player = view.players[seat], el = $('#seat-'+seat);
@@ -71,8 +89,8 @@ function renderSeat(seat) {
     const lane = make('div','hand'+(current?' current':''));
     lane.id = 'hand-'+seat+'-'+index;
     lane.setAttribute('aria-label',(seat === 0 ? 'La tua mano' : player.name+', mano')+' '+(index+1));
-    lane.append(cards(hand.cards),make('div','hand-info',(list.length>1 ? (index+1)+' · ' : '')+
-      (hand.stake ? handLabel(hand) : player.balance < 2 ? 'Fuori dal giro' : 'In attesa')));
+    if (current) lane.setAttribute('aria-current','true');
+    lane.append(cards(hand.cards),handDetails(hand,list.length>1,index,player.balance>=2));
     hands.append(lane);
   });
   el.replaceChildren(header,hands);

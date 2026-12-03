@@ -143,10 +143,10 @@
 
   function corner(ctx, suit, index) {
     ctx.fillStyle = suit.color;
-    ctx.font = 'bold 29px Georgia, serif';
+    ctx.font = 'bold 34px Georgia, serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'alphabetic';
-    ctx.fillText(index, 23, 31);
+    ctx.fillText(index, 23, 34);
     if (suit.id === 'coppe') symbol(ctx, suit, 21, 47, .51);
     else symbol(ctx, suit, 21, 52, .56);
   }
@@ -165,6 +165,9 @@
 
     if (value <= 7) {
       const positions = layouts[value - 1];
+      if (value === 3) {
+        shape(ctx, 'M62 36H98L93 42H67ZM62 214H98L93 208H67Z', '#d2a35a', suit.color, 1.5);
+      }
       if (value === 1) {
         shape(ctx, 'M80 55Q134 73 125 130Q121 169 80 195Q39 169 35 130Q26 73 80 55Z', '#f0d9a7', suit.color);
         shape(ctx, 'M80 67Q121 82 115 126Q112 160 80 181Q48 160 45 126Q39 82 80 67Z', null, suit.color, 1);

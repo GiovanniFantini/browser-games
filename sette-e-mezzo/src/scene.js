@@ -37,14 +37,17 @@ const FRAGMENT_SHADER = `
 
     vec3 normal = normalize(vNormal);
     if (!gl_FrontFacing) normal = -normal;
-    if (material < -0.5) {
+    if (material < -1.5) {
+      vec2 threads = step(vec2(0.5), fract(vPosition.xz * 7.0));
+      surface = mix(vec3(0.83,0.68,0.48),vec3(0.45,0.16,0.13),(threads.x+threads.y)*0.46);
+    } else if (material < -0.5) {
       float weave = sin(vPosition.x * 540.0) * sin(vPosition.z * 540.0);
-      surface *= 0.95 + 0.017 * weave + 0.10 * exp(-dot(vPosition.xz,vPosition.xz) * 0.8);
+      surface *= 0.95 + 0.045 * weave + 0.10 * exp(-dot(vPosition.xz,vPosition.xz) * 0.8);
     } else if (material > 0.5) {
       float along = material > 1.5 ? vPosition.z : vPosition.x;
       float across = material > 1.5 ? vPosition.x : vPosition.z;
       float grain = sin(across * 94.0 + 1.6 * sin(along * 4.5 + across * 13.0));
-      surface *= 0.97 + 0.045 * grain + 0.035 * sin(across * 27.0 + along * 2.0);
+      surface *= 0.97 + 0.11 * grain + 0.035 * sin(across * 27.0 + along * 2.0);
     }
 
     vec3 toLamp = vec3(-0.45, 2.8, -0.55) - vPosition;
@@ -53,6 +56,9 @@ const FRAGMENT_SHADER = `
       / (1.0 + 3.2 * dot(toLamp, toLamp));
     float fill = 0.68 + 0.31 * max(dot(normal, vec3(-0.31, 0.78, 0.54)), 0.0);
     vec3 lit = surface * (vec3(fill) + warmLight * vec3(0.57, 0.34, 0.15));
+    vec2 offset = (vPosition.xz - vec2(-0.74,0.13)) * vec2(.52,.84);
+    float lamp = exp(-dot(offset,offset));
+    lit *= mix(vec3(.71,.70,.65),vec3(1.38,1.24,1.05),lamp);
     float haze = smoothstep(1.0, 9.0, -vPosition.z);
     gl_FragColor = vec4(mix(lit, vec3(0.17, 0.15, 0.18), haze), 1.0);
   }
@@ -98,8 +104,8 @@ function cameraMatrix(aspect) {
 function buildRoom() {
   const vertices = [];
   const wood = [.40,.245,.14], lip = [.52,.349,.195];
-  const wine = [.42,.17,.18], linen = [.73,.65,.46];
-  const felt = [.278,.324,.208], stitch = [.55,.52,.33];
+  const linen = [.73,.65,.46];
+  const felt = [.32,.36,.19], stitch = [.55,.52,.33];
   const sides = 80;
   function face(points, color, material = 0) {
     const [a,b,c] = points;
@@ -135,7 +141,7 @@ function buildRoom() {
   band([2.37,1.42,.757],[2.32,1.37,.78],wood,1);
   band([2.32,1.37,.78],[2.24,1.29,.784],lip,1);
   band([2.24,1.29,.784],[2.23,1.28,.792],linen);
-  band([2.23,1.28,.792],[2.20,1.25,.792],i=>i%2?wine:linen);
+  band([2.23,1.28,.792],[2.20,1.25,.792],linen,-2);
   band([2.20,1.25,.792],[2.185,1.235,.792],linen);
   top([2.185,1.235,.788],felt,-1);
   band([2.125,1.175,.790],[2.12,1.17,.790],stitch);

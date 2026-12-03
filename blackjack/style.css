@@ -7,3 +7,35 @@ main{width:min(97%,1730px);margin:auto;padding:0 12px 18px}.mast,.brand,nav,.lin
 dialog{background:#252b24;border:1px solid #a68e60;color:var(--ink);border-radius:12px;padding:28px;width:min(490px,92vw);max-height:85dvh}dialog::backdrop{background:#040b0bd6}dialog h3{margin-top:16px;color:var(--gold)}dialog .close:not(.inline){float:right;font-size:24px}dialog button.inline,#restart-yes{margin:14px 5px 0 0;padding:7px}.demo-target{outline:3px solid #ffd882!important;outline-offset:4px}#ghost{position:fixed;z-index:10;pointer-events:none;background:#382e1c;color:#ffe4a8;padding:6px 11px;border:1px solid var(--gold);border-radius:18px;font-size:12px}.flying-chip{position:fixed;z-index:6;pointer-events:none;color:#231c14;border:2px dashed #59452a;background:#e6c685;width:28px;height:28px;display:grid;place-items:center;border-radius:50%;font:bold 13px var(--serif)}
 @media(max-width:900px){main{width:100%;padding:0 8px 12px}.layout{grid-template-columns:minmax(0,1fr) 210px;gap:8px}.ledger{padding:12px}.seat-head{gap:5px}.chips{gap:6px}.apparatus{width:66px}.human{width:64%}}
 @media(max-width:700px){.layout{grid-template-columns:1fr}.ledger{display:grid;grid-template-columns:1fr 1fr}.ledger .situation{min-height:0}.mast{min-height:66px}.brand h1{font-size:25px}nav{gap:0}nav>*{padding:5px}.monogram{display:none}.brand{gap:0}#arena{height:600px}.hand-info{font-size:10px}.chips{gap:4px}.chip{width:35px;height:35px}.ring{width:68px}.house{gap:3px}.rail{font-size:8px}}
+
+/* Feltro da sala, serigrafia e postazioni delle mani divise. */
+#arena {grid-template-rows:24px minmax(116px,1fr) 44px minmax(122px,1fr) minmax(158px,1.22fr) 26px}
+#arena:after {display:none}
+.table-print {gap:12px;line-height:1;text-align:center;color:#e8d59c}
+.table-print i {display:block;font:italic 600 clamp(28px,2.7vw,44px)/1 Georgia,serif;letter-spacing:-.05em}
+.table-print small {display:block;color:#ede0ac;font-size:9px;letter-spacing:.24em;margin-top:3px}
+.table-print span {width:9%;height:4px;border-block:1px solid #d5c28588;background:none}
+.seat,.seat.active,#dealer.active {border:0;outline:0;background:transparent}
+.seat-head,.nameplate {gap:7px;letter-spacing:.1em}
+.seat-head,.nameplate,.hand-info {text-shadow:0 1px 3px #101a12}
+.your-space,.foot {border:0}
+.fan.empty {height:28px;width:62px;border:0;border-bottom:2px solid #dec68d80;border-radius:0 0 50% 50%}
+.human .fan.empty {height:42px;width:100px;border-bottom-width:3px}
+.human .hands {gap:16px}
+.hand {border-radius:48% 48% 12px 12px}
+.human .hands:has(.hand + .hand) {max-width:560px;margin:auto}
+.hand.current {background:radial-gradient(ellipse at 50% 95%,#f7d9802e,transparent 71%)}
+.hand.current .hand-info:before {content:"";width:0;height:0;border-inline:5px solid transparent;border-bottom:8px solid #ffdc84}
+.hand-info {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:3px 6px;min-height:20px;margin-top:5px}
+.lane-number {font-size:10px;letter-spacing:.06em;text-transform:uppercase}
+.hand-total {font-size:15px;line-height:1;color:#fff4ce}
+.stake {display:inline-flex;gap:1px;align-items:center}
+.stake-token {display:grid;place-items:center;min-width:21px;height:20px;padding:0 3px;border:2px dashed #ead4a6;border-radius:50%;background:#963e34;box-shadow:0 2px 0 #46211b;color:#fff1d2;font:bold 11px Georgia,serif;text-shadow:none}
+.stake-token + .stake-token {background:#7b562a}
+.ring {background:transparent;border:2px solid #eed9a68f;box-shadow:inset 0 0 0 4px #0e5842,inset 0 0 0 5px #eed9a64a;color:#fff0bd;font-weight:650}
+.shoe-body {position:relative;width:76px;height:68px;transform:skewY(-7deg);border-radius:13px 10px 6px 6px;border:2px solid #bd9a65;background:linear-gradient(135deg,#6a4e32,#38291f 40%,#1d1714);box-shadow:inset 4px 2px 0 #d9b67777,5px 5px 0 #201914,5px 9px 10px #0006}
+.shoe-body img {position:absolute;width:37px;height:48px;left:13px;top:3px;transform:rotate(8deg);box-shadow:1px 2px #e4d7b6,2px 4px #b3a68e,3px 5px #f4e3bf}
+.shoe-body:after {content:"";position:absolute;bottom:0;left:0;right:0;height:12px;border-top:2px solid #bd9a6588;background:linear-gradient(#533922,#2b211b);border-radius:0 0 4px 4px}
+.human .fan:not(.empty) {height:clamp(89px,12.4vh,128px)}
+.guests .fan:not(.empty) {height:clamp(64px,9vh,94px)}
+@media(max-width:700px){.human .hands{gap:4px}.lane-number,.hand-result{font-size:9px}.stake-token{min-width:15px;height:16px}.human .fan:not(.empty){height:70px}.shoe-body{width:63px}}
