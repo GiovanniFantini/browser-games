@@ -11,56 +11,88 @@ function possibleHands(player, unseen) {
 }
 
 function bankPayoffs(view, unseen, hard) {
-  const values = Array(LIMIT + 2).fill(0);
-  for (const [seat,player] of view.players.entries()) {
-    if (seat===view.bank || player.status!=='stood' || !player.bet) continue;
-    const hands=possibleHands(player,unseen);
-    const weights=hands.map(({score})=>hard && score.half<9 ? 0.4 : 1);
-    const mass=weights.reduce((a,b)=>a+b,0);
-    for(let i=0;i<hands.length;i++){
-      const {half,royal}=hands[i].score;
-      const weight=player.bet*weights[i]/mass;
-      for(let total=0;total<=LIMIT;total++) values[total]+=weight*(total>=half ? 1 : royal ? -2 : -1);
-      values[LIMIT+1]-=weight*(royal?2:1);
+  const opponents = [];
+  for (const [seat, player] of view.players.entries()) {
+    if (seat === view.bank || player.status !== 'stood' || !player.bet) continue;
+    const hands = possibleHands(player, unseen);
+    const total = new Float64Array(LIMIT + 2);
+    const byFirst = new Map();
+    let mass = 0;
+    for (const { first, score } of hands) {
+      const weight = hard && score.half < 9 ? 0.4 : 1;
+      const outcomes = new Float64Array(total.length);
+      for (let half = 0; half < total.length; half++) {
+        const wins = half <= LIMIT && half >= score.half;
+        outcomes[half] = weight * (wins ? 1 : score.royal ? -2 : -1);
+        total[half] += outcomes[half];
+      }
+      mass += weight;
+      byFirst.set(first, { outcomes, weight });
     }
+    opponents.push({ stake: player.bet, total, mass, byFirst });
   }
-  return score=>values[score.bust?LIMIT+1:score.half];
+  return (score, first, second) => {
+    const half = score.bust ? LIMIT + 1 : score.half;
+    let payoff = 0;
+    for (const opponent of opponents) {
+      const one = opponent.byFirst.get(first);
+      const two = opponent.byFirst.get(second);
+      const mass = opponent.mass - (one?.weight ?? 0) - (two?.weight ?? 0);
+      if (mass > 1e-8) payoff += opponent.stake *
+        (opponent.total[half] - (one?.outcomes[half] ?? 0) - (two?.outcomes[half] ?? 0)) / mass;
+    }
+    return payoff;
+  };
 }
 
-// Stima del totale finale del banco. Su un totale basso può pescare;
-// il campionamento delle due carte non ripete la stessa identità.
-function guestPayoffs(view, unseen) {
-  const distribution=Array(LIMIT+2).fill(0);
-  const banker=view.players[view.bank];
-  const hands=possibleHands(banker,unseen);
-  for(const {first,score} of hands){
-    if(score.half>=10 || !unseen.length){distribution[score.half]++;continue;}
-    const cards=first===null ? banker.cards : [first,...banker.cards.slice(1)];
-    const count=unseen.length-Number(first!==null);
-    if(!count){distribution[score.half]++;continue;}
-    for(const id of unseen){
-      if(id===first)continue;
-      const after=scoreHand([...cards,id]);
-      distribution[after.bust?LIMIT+1:after.half]+=1/count;
+// Prima del turno del banco la sua unica carta è coperta. Enumeriamo anche
+// una seconda carta quando starebbe: il suo valore in quel caso è ignorato.
+// Così tutte le coppie ordinate hanno lo stesso peso.
+function guestPayoffs(unseen) {
+  const size = unseen.length;
+  const finalScore = new Int8Array(40 * 40);
+  const wins = new Uint16Array(LIMIT + 1);
+  const involving = DECK.map(() => new Uint16Array(LIMIT + 1));
+  for (const first of unseen) {
+    const initial = scoreHand([first]);
+    for (const second of unseen) {
+      if (first === second) continue;
+      const score = initial.half >= 10 ? initial : scoreHand([first, second]);
+      const half = score.bust ? -1 : score.half;
+      finalScore[40 * first + second] = half;
+      for (let target = half + 1; target <= LIMIT; target++) {
+        wins[target]++;
+        involving[first][target]++;
+        involving[second][target]++;
+      }
     }
   }
-  const winProb=[];
-  let wins=distribution[LIMIT+1];
-  for(let total=0;total<=LIMIT;total++){
-    winProb[total]=wins/hands.length;
-    wins+=distribution[total];
-  }
-  return score=>score.bust ? -1 : (score.royal ? 3 : 2)*winProb[score.half]-1;
+  return (score, first, second) => {
+    if (score.bust) return -1;
+    const half = score.half;
+    let favorable = wins[half], remaining = size;
+    for (const card of [first, second]) {
+      if (card === undefined) continue;
+      favorable -= involving[card][half];
+      remaining--;
+    }
+    if (second !== undefined) {
+      // Le due permutazioni contenenti entrambe le pescate sono state tolte due volte.
+      favorable += Number(finalScore[40 * first + second] < half)
+        + Number(finalScore[40 * second + first] < half);
+    }
+    return (score.royal ? 3 : 2) * favorable / (remaining * (remaining - 1)) - 1;
+  };
 }
 
 function drawValue(cards, unseen, payoff, lookAhead) {
   let total=0;
   for(const id of unseen){
     const hand=[...cards,id],score=scoreHand(hand);
-    let value=payoff(score);
+    let value=payoff(score,id);
     if(lookAhead && !score.bust && score.half<LIMIT && unseen.length>1){
       let next=0;
-      for(const second of unseen) if(second!==id) next+=payoff(scoreHand([...hand,second]));
+      for(const second of unseen) if(second!==id) next+=payoff(scoreHand([...hand,second]),id,second);
       value=Math.max(value,next/(unseen.length-1));
     }
     total+=value;
@@ -92,6 +124,6 @@ export function chooseNpcAction(view) {
   const unseen=DECK.filter(id=>!seen.has(id));
   if(!unseen.length)return stand;
   const hard=difficulty==='difficile';
-  const payoff=seat===bank ? bankPayoffs(view,unseen,hard) : guestPayoffs(view,unseen);
+  const payoff=seat===bank ? bankPayoffs(view,unseen,hard) : guestPayoffs(unseen);
   return drawValue(cards,unseen,payoff,hard)>payoff(current)+1e-9 ? {type:'hit',seat} : stand;
 }

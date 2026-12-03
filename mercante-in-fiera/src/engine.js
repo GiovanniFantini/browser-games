@@ -148,7 +148,7 @@ export function viewFor(state, seat) {
   // All purchases are public. The merchant and every buyer receive the same visible facts.
   const { phase, turn, players, lotNumber, bid, leader, passed, pot, eliminated, prizes, lastAward } = state;
   return structuredClone({
-    phase, turn, players, lotNumber, totalLots: NUM_LOTS, bid, minBid: bid + 1, leader, passed, pot,
+    phase, turn, players, lotNumber, totalLots: NUM_LOTS, freeSeat: state.freeSeat, bid, minBid: bid + 1, leader, passed, pot,
     lot: phase === 'auction' || phase === 'award' ? lotOf(state) : [],
     eliminated, prizes, lastAward, revision: state.history.length
   });

@@ -216,10 +216,14 @@ export function openTable({ deferStart = false } = {}) {
 // invenduti sono proiettati in parti uguali: al lotto finale il calcolo è esatto.
 function firstPlaceIfBought(view, seat, buyer, price, futurePrice) {
   const remaining = view.totalLots - view.lotNumber;
-  const counts = view.players.map((p,i) => p.cards.length + (i === buyer ? view.lot.length : 0) + remaining * 0.75);
+  const counts = view.players.map(p => p.cards.length + remaining * view.lot.length / view.players.length);
+  for (let i = 0; i < view.lot.length; i++) {
+    const owner = buyer ?? (view.freeSeat + i) % counts.length;
+    counts[owner]++;
+  }
   const balances = view.players.map((p,i) => p.balance - (i === buyer ? price : 0));
   const pot = view.pot + price + remaining * futurePrice;
-  const prizes = [Math.floor(pot / 5), Math.floor(pot * 0.3)];
+  const prizes = [Math.floor(pot / 5), Math.floor(pot * 3 / 10)];
   prizes.push(pot - prizes[0] - prizes[1]);
   let probability = 0;
   function reveal(index, weight) {
@@ -248,7 +252,7 @@ function auctionPlan(view, seat, difficulty) {
   const rivals = view.players.filter((_, index) => index !== seat && !view.passed.includes(index));
   const richest = Math.max(0, ...rivals.map(player => player.balance));
   const historyPrice = (view.pot - 40 + 10) / view.lotNumber;
-  const liquid = Math.min(historyPrice, richest, balance);
+  const liquid = Math.min(historyPrice, Math.max(...view.players.map(player => player.balance)));
   if (difficulty === 'facile') {
     // Conserva una piccola riserva per ogni banco successivo.
     return { limit: Math.min(balance - remaining, Math.round(7 * style)), pressure: 0 };
@@ -260,27 +264,34 @@ function auctionPlan(view, seat, difficulty) {
   if (difficulty === 'media') {
     const reserve = remaining * Math.min(4, liquid * 0.35);
     const averageOwned = (40 - (remaining + 1) * view.lot.length) / 4;
-    const finalChance = remaining === 0 && cards.length < averageOwned ? 1.35 : 1;
-    return { limit: Math.floor(Math.min(balance - reserve, fairPrice * style * finalChance)), pressure: 0 };
+    // Una collezione corta ha meno possibilità di pescare un premio.
+    // L'ultimo lotto è l'ultima opportunità di recuperare.
+    const collectionFactor = cards.length < averageOwned ? (remaining ? 1.3 : 1.75) : 1;
+    return { limit: Math.floor(Math.min(balance - reserve, fairPrice * style * collectionFactor)), pressure: 0 };
   }
 
   // Confronta acquisto e rinuncia: una parte del prezzo torna al compratore
   // attraverso tutte le sue figure; se compra un rivale, cresce anche il banco.
   const existingShare = cards.length / 40;
-  const rivalPrice = Math.min(richest, Math.max(view.bid, liquid));
+  const rivalPrice = view.leader !== null ? view.bid : Math.min(richest, liquid);
   const winningShare = existingShare + fraction;
   const breakEven = (fairPrice - existingShare * rivalPrice) / (1 - winningShare);
   const reserve = remaining ? Math.min(balance * 0.55, remaining * Math.min(4, liquid / 3)) : 0;
   let limit = Math.floor(Math.min(balance - reserve, breakEven));
-  if (remaining <= 2 && rivals.length && view.minBid <= balance - reserve) {
-    const buyer = view.leader ?? view.players.findIndex((p,i) =>
-      i !== seat && !view.passed.includes(i) && p.balance === richest);
-    // Se il rilancio passa, il leader attuale paga la cifra già impegnata.
-    const otherPayment = view.leader === null ? Math.min(richest, liquid) : view.bid;
-    const passChance = firstPlaceIfBought(view, seat, buyer, otherPayment, liquid);
+  if (remaining <= 2 && view.minBid <= balance - reserve) {
+    // Con tutti gli altri fuori, il passo distribuisce gratis secondo il turno
+    // pubblico. Un leader esistente paga invece l'offerta già impegnata.
+    const likelyBuyer = view.players.findIndex((p,i) =>
+      i !== seat && !view.passed.includes(i) && p.balance === richest && richest > 0);
+    const buyer = view.leader ?? (likelyBuyer >= 0 ? likelyBuyer : null);
+    const passChance = firstPlaceIfBought(view, seat, buyer, rivalPrice, liquid);
     const bidChance = firstPlaceIfBought(view, seat, seat, view.minBid, liquid);
-    if (bidChance > passChance + 0.005) limit = Math.max(limit, view.minBid);
-    else if (passChance > bidChance + 0.005) limit = Math.min(limit, view.minBid - 1);
+    const tolerance = remaining ? 0.005 : 1e-10;
+    if (bidChance > passChance + tolerance) limit = Math.max(limit, view.minBid);
+    else if (passChance > bidChance + tolerance) limit = Math.min(limit, view.minBid - 1);
+    // Negli ultimi lotti il confronto riguarda proprio questo prezzo.
+    // Un salto arbitrario può far perdere il primo posto a parità di figure.
+    return { limit: Math.min(limit, view.minBid), pressure: 0 };
   }
   // Un salto vale il costo solo se esclude un compratore ancora attivo a
   // meno del prezzo verosimile di aggiudicazione; la parità del saldo basta.

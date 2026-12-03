@@ -47,13 +47,15 @@ function scegliMossaAvversario({ mano, centro, raccolte, scope, ultimoPostoConPr
         const progressoPrimiera = indicePrimiera(primieraDopo) - indicePrima;
         const completaPrimiera = primieraPrima.totale === null && primieraDopo.totale !== null;
         const denariPresi = acquisite.filter(carta => carta.suit === 'denari').length;
-        const rischio = rispostaFinale ? 0 : rischioScopa(rimaste, ignote, carteAllaRisposta);
+        const rischio = rispostaFinale || livello === 'difficile' ? 0 : rischioScopa(rimaste, ignote, carteAllaRisposta);
         // Valori euristici sulla scala di un punto di smazzata.
         valore = (carteContese ? .07 * acquisite.length : 0) +
           (denariContesi ? .19 * Math.min(denariPresi, 6 - denariPrima) : 0) +
           Number(acquisite.some(carta => carta.settebello)) +
           .015 * progressoPrimiera + .20 * Number(completaPrimiera) +
           Number(prende && !rimaste.length) - rischio;
+        // A parità di presa, conserva il settebello per poterlo incassare in seguito.
+        if (!prende && carta.settebello) valore -= .65;
         if (prende) {
           valore += variaMaggioranza(prima.length, raccolte.player.length, acquisite.length, 40);
           valore += variaMaggioranza(denariPrima, denariGiocatore, denariPresi, 10);
@@ -116,15 +118,23 @@ function costoRisposta(centro, ignote, numero, raccolteRivale, raccolteBot) {
   if (!centro.length) return 0;
   const denari = carte => carte.filter(c => c.suit === 'denari').length;
   const contesi = denari(raccolteRivale) < 6 && denari(raccolteBot) < 6;
+  const primiera = calcolaPrimiera(raccolteRivale);
+  const migliorePerSeme = new Map(primiera.carte.filter(Boolean).map(c => [c.suit, valoriPrimiera[c.value]]));
   const perValore = new Map();
   const rischi = ignote.map(carta => {
     if (!perValore.has(carta.value)) perValore.set(carta.value, presePossibili(carta, centro));
     let rischio = 0;
     for (const presa of perValore.get(carta.value)) {
+      const miglioramenti = new Map();
+      for (const presaRivale of [carta, ...presa]) {
+        const guadagno = valoriPrimiera[presaRivale.value] - (migliorePerSeme.get(presaRivale.suit) || 0);
+        if (guadagno > (miglioramenti.get(presaRivale.suit) || 0)) miglioramenti.set(presaRivale.suit, guadagno);
+      }
+      const primieraGuadagnata = Array.from(miglioramenti.values()).reduce((a,b) => a+b, 0);
       const punti = (presa.length + 1) * .075 + Number(presa.length === centro.length) +
         Number(carta.settebello || presa.some(c => c.settebello)) +
         (contesi ? .24 * (Number(carta.suit === 'denari') + denari(presa)) : 0) +
-        .12 * Number(carta.value === 7 || presa.some(c => c.value === 7));
+        .015 * primieraGuadagnata;
       rischio = Math.max(rischio, punti);
     }
     return rischio;

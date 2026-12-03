@@ -145,17 +145,23 @@ const ScalaOpponents = (rules => {
       const options = meldCandidates([...hand, top], limit, top);
       // The top card has to be played immediately. Compare the resulting
       // hands, including the legal discard, before committing to a meld.
-      const costAfter = game => {
-        const kept = hand.filter(card => !game.ids.includes(card.id));
-        const discardable = kept.filter(card => !opened[seat] || activeDiscard(card));
-        const relief = Math.max(0, ...discardable.map(penalty));
-        return kept.reduce((sum, card) => sum + penalty(card), 0) - relief;
-      };
-      const activeDiscard = card => hand.length <= 2 || view.active.length === 2 ||
-        !melds.some(meld => rules.attachments(meld, card).length);
-      options.sort((a, b) => b.count - a.count ||
-        (level === 'facile' ? 0 : costAfter(a) - costAfter(b)) || b.points - a.points);
-      const game = options[0];
+      const maxCount = options.reduce((n, game) => Math.max(n, game.count), 0);
+      const largest = options.filter(game => game.count === maxCount);
+      if (largest.length > 1 && level !== 'facile') {
+        for (const candidate of largest) {
+          const used = new Set(candidate.ids);
+          const cards = [...hand, top].filter(card => used.has(card.id));
+          const kept = hand.filter(card => !used.has(card.id));
+          const table = melds.map(meld => ({ ...meld, cards: [...meld.cards] }));
+          table.push(rules.validateMeld(cards, candidate.placement));
+          const trial = { ...view, phase: 'discard', hands: { [seat]: kept }, melds: table, collected: top };
+          for (const _ of applyTableMoves(trial)) { /* apply legal attachments before the discard */ }
+          const relief = Math.max(0, ...kept.filter(card => !rules.discardIssue(trial, card.id, true)).map(penalty));
+          candidate.remainingCost = kept.reduce((sum, card) => sum + penalty(card), 0) - relief;
+        }
+      }
+      largest.sort((a, b) => (a.remainingCost ?? 0) - (b.remainingCost ?? 0) || b.points - a.points);
+      const game = largest[0];
       if (game) return { type: 'collect', id: top.id,
         destination: { type: 'new', handIds: game.ids.filter(id => id !== top.id), placement: game.placement } };
 
@@ -167,12 +173,25 @@ const ScalaOpponents = (rules => {
     return stockCount ? { type: 'draw' } : null;
   }
 
-  function chooseMelds(view) {
+  function chooseMelds(view, level = 'media') {
     if (view.phase !== 'discard') return null;
     const { hand, seat, opened } = view;
     const limit = hand.length - rules.openingReserve(view);
     const minimum = opened[seat] ? 0 : rules.openingMinimum;
-    const best = bestMelds(hand, meldCandidates(hand, limit), limit, minimum);
+    const candidates = meldCandidates(hand, limit);
+    if (level === 'facile') {
+      const games = [];
+      let used = 0n, count = 0, points = 0;
+      for (const candidate of candidates.sort((a, b) => b.points - a.points || b.count - a.count)) {
+        if ((used & candidate.mask) || count + candidate.count > limit) continue;
+        games.push(candidate);
+        used |= candidate.mask;
+        count += candidate.count;
+        points += candidate.points;
+      }
+      return count && points >= minimum ? { games, count, points } : null;
+    }
+    const best = bestMelds(hand, candidates, limit, minimum);
     if (!best?.count) return null;
     return best;
   }
@@ -187,6 +206,11 @@ const ScalaOpponents = (rules => {
     const imminent = rivals.some(index => opened[index] && view.counts[index] <= 3);
     const nearLimit = (view.scores[seat] ?? 0) >= 75;
     const urgent = level === 'difficile' && imminent;
+    if (urgent) {
+      const exposure = view.scores[seat] + hand.reduce((sum, card) => sum + penalty(card), 0);
+      const safe = legal.filter(card => exposure - penalty(card) < rules.eliminationLimit);
+      if (safe.length) legal = safe;
+    }
     const pickup = deck.find(card => card.id === view.lastPickups[following]);
     // Generate the legal melds once. Discarding a card removes exactly the
     // candidates containing its bit, without changing the others' scores.
@@ -211,8 +235,6 @@ const ScalaOpponents = (rules => {
         if (supportsPickup && opened[following]) score -= level === 'difficile' ? 3 : 1;
         if (imminent) score += penalty(card) * (level === 'difficile' ? .85 : .2);
         if (level === 'difficile') {
-          const residual = kept.reduce((total, entry) => total + penalty(entry), 0);
-          if (urgent && nearLimit && view.scores[seat] + residual >= rules.eliminationLimit) score -= 20;
           if (urgent && nearLimit) score += penalty(card) * 1.4;
           if (feedsTable && view.counts[following] <= 2) score -= 15;
         }
@@ -275,7 +297,7 @@ const ScalaOpponents = (rules => {
       }
     }
     const wasOpen = round.opened[round.seat];
-    const plan = chooseMelds(observe(round));
+    const plan = chooseMelds(observe(round), level);
     const firstMeld = round.melds.length;
     if (plan && (wasOpen ? rules.lay(round, plan.games) : rules.open(round, plan.games))) {
       if (!wasOpen) result.opened = plan.points;

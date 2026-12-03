@@ -116,7 +116,7 @@ function reserveTable(pack, trump) {
   return value;
 }
 
-function nextTrick(leaders, responders, trump, values) {
+function nextTrick(leaders, responders, trump, values, leaderPoints, responderPoints) {
   function potential(hand) {
     const total = hand.reduce((sum,id) => sum + values[id], 0);
     const trumps = hand.filter(id => cards[id].suit === trump).length;
@@ -133,7 +133,10 @@ function nextTrick(leaders, responders, trump, values) {
     let worstReply = Infinity;
     for (const [j,reply] of responders.entries()) {
       const points = cards[lead].points + cards[reply].points;
-      const swing = winner(lead,reply,trump) ? -points : points;
+      const replyWins = winner(lead, reply, trump);
+      let swing = replyWins ? -points : points;
+      if (replyWins && responderPoints < 61 && responderPoints + points >= 61) swing -= 80;
+      if (!replyWins && leaderPoints < 61 && leaderPoints + points >= 61) swing += 80;
       worstReply = Math.min(worstReply, swing - leaderCosts[i] + replyCosts[j]);
     }
     bestLead = Math.max(bestLead,worstReply);
@@ -184,14 +187,17 @@ function hard(view) {
         const signed = won ? stake : -stake;
         if (finalDraw) {
           const future = won ? endgame(mine, theirs, null, trump).score : -endgame(theirs, mine, null, trump).score;
-          return 48 * Math.sign(margin + signed + future) + signed + future;
+          // Fino a quattro identità equiprobabili: i punti possono sciogliere
+          // una parità di esiti, mai compensare una vittoria persa.
+          return 1024 * Math.sign(margin + signed + future) + signed + future;
         }
         if (won && view.points[1] < 61 && view.points[1] + stake >= 61) return 80 + stake;
         if (!won && view.points[0] < 61 && view.points[0] + stake >= 61) return -80 - stake;
         // La prossima presa viene valutata con la miglior risposta avversaria.
         const leaders = won ? mine : theirs;
         const responders = won ? theirs : mine;
-        const next = nextTrick(leaders, responders, trump, values);
+        const next = nextTrick(leaders, responders, trump, values,
+          view.points[won ? 1 : 0] + stake, view.points[won ? 0 : 1]);
         return signed + (won ? next : -next);
       }
       totals[i] += view.lead ? outcome(null) : Math.min(...rival.map(outcome));

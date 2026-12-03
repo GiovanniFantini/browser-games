@@ -173,6 +173,23 @@ function hardPlay(view,actions) {
   for(const m of view.trick) if(!leader || beats(cards[m.card],cards[leader.card],trump)) leader=m;
   const pot=view.trick.reduce((n,m)=>n+cards[m.card].points,0);
   const trumpsLeft=unknown.filter(c=>c.suit===trump).length;
+  const taken = [0, 0, 0, 0, 0];
+  for (const trick of view.history) taken[trick.winner] += trick.points;
+  const forContract = view.role !== 'defender';
+  const target = forContract ? view.bid.target : 121 - view.bid.target;
+  const contenders = view.revealed !== null ? [view.revealed]
+    : view.role === 'solo' ? [view.caller]
+    : view.role === 'partner' ? [view.seat]
+    : taken.map((_, seat) => seat).filter(seat => seat !== view.seat && view.counts[seat] > 0);
+  // Prima della rivelazione il risultato deve valere per ogni socio possibile,
+  // compresa la solitaria del chiamante se chi decide è un difensore.
+  const teams = contenders.map(holder => {
+    const friendly = taken.map((_, seat) => (seat === view.caller || seat === holder) === forContract);
+    const points = taken.reduce((sum, value, seat) => sum + (friendly[seat] ? value : 0), 0);
+    return { friendly, points };
+  });
+  const awarded = taken.reduce((sum, value) => sum + value, 0);
+  const stillOpen = teams.some(t => t.points < target && awarded - t.points < 121 - target);
   return best(actions,a=>{
     const c=cards[a.card], ahead=!leader || beats(c,cards[leader.card],trump);
     const winner=ahead ? view.seat : leader.seat, top=ahead ? c : cards[leader.card];
@@ -190,6 +207,11 @@ function hardPlay(view,actions) {
     let score=(2*friendly-1)*(pot+c.points+later*2.7+1) - reserve;
     if(!leader && c.suit===trump && trumpsLeft && (view.role==='caller'||view.role==='solo')) score+=3;
     if(view.role==='partner' && view.revealed===null && c.id===view.calledCard && view.hand.length>1) score-=1.4;
+    if (stillOpen && (!later || !threats)) {
+      const stake = pot + c.points;
+      if (teams.every(t => t.points + (t.friendly[winner] ? stake : 0) >= target)) score += 1000;
+      if (teams.every(t => awarded - t.points + (t.friendly[winner] ? 0 : stake) >= 121 - target)) score -= 1000;
+    }
     return score;
   });
 }
