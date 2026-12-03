@@ -296,9 +296,9 @@ select {
   color: #fff0cf; background: #394d3e; border: 1px solid #c1a477; border-radius: .4rem;
   cursor: pointer; pointer-events: auto; }
 .pannello-conteggio .conteggio-smazzata { width: 100%; pointer-events: auto; }
-@container (max-width: 1150px) {
+@container (max-width: 1200px) {
   .pannello-conteggio[open] {
-    top: 4%; left: auto; right: 2%; transform: none;
-    width: min(66%, 540px); max-height: 92%; overflow: auto; pointer-events: auto;
+    top: 4%; left: auto; right: 17%; transform: none;
+    width: min(52%, 540px); max-height: 92%; overflow: auto; pointer-events: auto;
   }
 }

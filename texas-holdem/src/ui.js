@@ -122,7 +122,9 @@ function render() {
   txt('#round','Mano '+view.round); txt('#blinds','Bui '+view.smallBlind+' / '+view.bigBlind);
   txt('#street',view.showdown?'Showdown':streets[view.street]);txt('#pot-value','Piatto '+view.pot);
   const [phase,heading,status]=panel();
-  txt('#turn-announcement',view.phase==='pay'||(view.phase==='play'&&view.turn===0)?heading+'. '+status:'');
+  const announceDetails = view.phase==='pay' || (view.phase==='play' && view.turn===0);
+  const announcement = announceDetails ? heading+'. '+status : view.phase==='play' ? '' : heading;
+  txt('#turn-announcement',announcement);
   txt('#outcome',view.phase==='play'?'':heading);txt('#phase',phase);txt('#heading',heading);txt('#status',status);
   txt('#balance',fiches(human.balance));txt('#street-label',streets[view.street]);
   txt('#audio',muted?'Suono spento':'Suono');$('#audio').setAttribute('aria-pressed',String(!muted));
