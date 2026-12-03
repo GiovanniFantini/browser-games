@@ -116,7 +116,7 @@ function render() {
   document.body.dataset.phase=phase;
   document.body.dataset.turn=turn??'';
   document.body.dataset.revision=view.revision;
-  set('#round','Giro '+round+' / 8');set('#ledger-round','Giro '+round);set('#phase',phaseNames[phase]);
+  set('#round','Giro '+round+' / 8');set('#ledger-round','Giro '+round);
   set('#kicker','Banco di '+view.players[bank].name+' · Difficoltà '+view.difficulty);
   set('#escrow',view.escrow);
   $('#bank-tray').dataset.bank = bank;
@@ -127,6 +127,9 @@ function render() {
   else if(turn!==null&&turn!==undefined){heading=view.players[turn].name+(phase==='bet'?' punta':phase==='bank'?' al banco':' al gioco');message='Tieni premuto il tavolo per accelerare le mosse automatiche.';}
   else if(paying){heading='Il banco regola i conti';message='Scopri il confronto e conferma un pagamento alla volta.';}
   else if(terminal){const p=view.players[0]; message=(p.outcome?reasonText[p.outcome.reason]+', '+signed(p.outcome.delta)+' gettoni. ':'')+'Il tuo saldo è '+p.balance+' gettoni.';if(phase==='finished')message+=' Variazione della sessione '+signed(p.balance-40)+'.';}
+  const latest = view.payments.at(-1);
+  const payment = latest && (paying || terminal) ? ' · '+view.players[latest.seat].name+' '+signed(latest.delta)+' gettoni' : '';
+  set('#phase',heading+payment);
   set('#heading',heading); set('#status',message);
   $('#demo-button').hidden=!(turn===0 && phase==='play');
   $('#deck').hidden=terminal||paying;$('#deck').disabled=!legal.hit||!!retry;
@@ -191,7 +194,7 @@ function stopDemo(){demoRun++;demo?.cancel();demo=null;$('#demo').hidden=true;}
 async function showDemo(){
   stopDemo();const run=demoRun;
   if(!view.legal.hit)return;
-  set('#status','Carta: porta il mazzo sul panno. Sto: porta la tessera sul panno. Entrambi funzionano anche con un clic.');
+  set('#notice','Carta: porta il mazzo sul panno. Sto: porta la tessera sul panno. Entrambi funzionano anche con un clic.');
   if(reduced.matches)return;
   const felt=$('#felt').getBoundingClientRect(),el=$('#demo');
   for(const id of ['#deck','#stand']){

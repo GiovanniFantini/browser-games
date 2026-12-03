@@ -18,7 +18,7 @@
     <div class="layout">
       <section id="arena" aria-label="Il banco e i tre avventori">
         <canvas id="scene" aria-hidden="true"></canvas>
-        <div class="arena-head"><span id="round"></span><span id="phase"></span></div>
+        <div class="arena-head"><span id="round"></span><span id="phase" role="status"></span></div>
         <div class="guests"><div id="bank-tray" aria-hidden="true"><i></i><i></i><i></i></div><section id="seat-1" class="seat"></section><section id="seat-2" class="seat"></section><section id="seat-3" class="seat"></section></div>
         <div class="center">
           <button id="deck" class="deck-object" aria-label="Chiedi carta dal mazzo" disabled><img id="deck-image" alt="" draggable="false"><span>Carta</span></button>
@@ -39,8 +39,8 @@
         </section>
         <section id="seat-0" class="seat human" aria-label="Il tuo posto"></section>
       </section>
+      <div class="table-feedback"><span id="notice" role="status"></span><button id="retry" hidden>Riprova il salvataggio</button></div>
     </div>
-      <div id="notice" role="status"></div><button id="retry" hidden>Riprova il salvataggio</button>
   </main>
   <dialog id="record-book" aria-label="Registro del banco"><button class="close" aria-label="Chiudi">×</button>
         <header class="ledger-head"><span>Osteria</span><span aria-hidden="true">✦</span><span id="ledger-round">Giro 1</span></header>

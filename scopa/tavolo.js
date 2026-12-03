@@ -3,6 +3,11 @@
   const canvas = table.querySelector('canvas');
   const status = table.querySelector('.status');
   const dealStatus = document.querySelector('.deal-status');
+  const turnoSulPanno = table.querySelector('.turno-tavolo');
+  const dettaglio = document.querySelector('#mostra-dettaglio');
+  dettaglio.addEventListener('click', () => {
+    dettaglio.setAttribute('aria-expanded', String(dettaglio.getAttribute('aria-expanded') !== 'true'));
+  });
   const playStatus = document.querySelector('.play-status');
   const esitoPartita = table.querySelector('#esito-partita');
   const segnapunti = table.querySelector('.segnapunti');
@@ -205,8 +210,7 @@
       for (const { x, z, rotation, y } of oppositeLayout(oppositeCount)) placeCard('back', x, z, rotation, y);
       for (const { card, x, z, rotation, y } of handLayout(hand)) {
         if (gesto?.card !== card || scelta) {
-          const mark = scelta?.pronta && scelta.carta === card ? 'target' : null;
-          placeCard(card, x, z, rotation, y, mark);
+          placeCard(card, x, z, rotation, y);
         }
       }
     }
@@ -657,8 +661,8 @@
 
   function showPlay() {
     playStatus.hidden = !apertura || apertura.re >= 3;
-    const turnoSulPanno = table.querySelector('.turno-tavolo');
-    turnoSulPanno.hidden = playStatus.hidden || !!apertura?.conteggio;
+    dettaglio.hidden = dealStatus.hidden && playStatus.hidden;
+    turnoSulPanno.hidden = playStatus.hidden || !apertura?.turno || !!apertura.conteggio || !!mossaAvversario || !!raccoltaInCorso;
     turnoSulPanno.textContent = scelta ? 'Scegli le carte da prendere'
       : apertura?.turno === 'player' ? 'Tocca a te' : 'Gioca l’avversario';
     if (playStatus.hidden) return;
@@ -667,10 +671,9 @@
       return;
     }
     if (scelta) {
-      const { carta, bersagli, pronta } = scelta;
+      const { carta, bersagli } = scelta;
       const selezione = [...bersagli].map(card => card.label).join(', ');
-      const indicazione = pronta ? 'Clicca la carta sollevata per prendere.' : 'Clicca le carte con il bordo dorato.';
-      playStatus.textContent = `${carta.label}. ${selezione ? 'Scelte: ' + selezione + '. ' : ''}${indicazione} ` +
+      playStatus.textContent = `${carta.label}. ${selezione ? 'Scelte: ' + selezione + '. ' : ''}Clicca le carte con il bordo dorato. ` +
         'Clicca le carte azzurre per toglierle. Clic destro o Esc annulla.';
       return;
     }
@@ -890,18 +893,12 @@
   }
 
   function scegliCarta(carta) {
-    if (carta === scelta.carta) {
-      const bersagli = [...scelta.bersagli];
-      const origine = handLayout(apertura.mani.player).find(({ card }) => card === carta);
-      esegui(() => gioca('player', carta, bersagli, origine));
-    } else {
-      if (!scelta.bersagli.delete(carta)) scelta.bersagli.add(carta);
-      aggiornaScelta();
-      if (scelta.pronta) {
-        const { carta: giocata, bersagli } = scelta;
-        const origine = handLayout(apertura.mani.player).find(({ card }) => card === giocata);
-        esegui(() => gioca('player', giocata, bersagli, origine));
-      }
+    if (!scelta.bersagli.delete(carta)) scelta.bersagli.add(carta);
+    aggiornaScelta();
+    if (scelta.pronta) {
+      const { carta: giocata, bersagli } = scelta;
+      const origine = handLayout(apertura.mani.player).find(({ card }) => card === giocata);
+      esegui(() => gioca('player', giocata, bersagli, origine));
     }
   }
 
@@ -924,10 +921,9 @@
     if (!renderer || preview || mossaAvversario || raccoltaInCorso ||
       apertura?.re >= 3 || apertura?.turno !== 'player') return;
     const mano = handLayout(apertura.mani.player).reverse();
-    const carte = scelta ? [
-      ...mano.filter(({ card }) => scelta.pronta && scelta.carta === card),
-      ...centerLayout(apertura.centro).filter(({ card }) => scelta.disponibili.has(card) || scelta.bersagli.has(card)),
-    ] : mano;
+    const carte = scelta
+      ? centerLayout(apertura.centro).filter(({ card }) => scelta.disponibili.has(card) || scelta.bersagli.has(card))
+      : mano;
     const margine = scelta ? markPadding : 0;
     return carte.find(carta => {
       const [x, z] = puntoSulTavolo(event, carta.y);
@@ -1041,6 +1037,8 @@
     table.classList.remove('ready');
     status.textContent = message;
     status.hidden = false;
+    turnoSulPanno.hidden = true;
+    dettaglio.hidden = true;
     dealStatus.hidden = true;
     playStatus.hidden = true;
     conteggio.hidden = true;

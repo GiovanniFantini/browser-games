@@ -107,7 +107,7 @@ function helpText() {
   }
   if (view.phase === 'bank') return ['Gioca il banco','Il banco pesca fino a 17 e sta anche sul 17 morbido.'];
   if (view.phase === 'pay') return ['Il banco paga','Tocca il cerchio per regolare la prossima posta.'];
-  if (view.phase === 'result') return ['Mano conclusa','Trovi gli esiti nel registro. Tocca il cerchio per aprire la mano successiva.'];
+  if (view.phase === 'result') return ['Mano conclusa','Trovi gli esiti nel Taccuino. Tocca il cerchio per aprire la mano successiva.'];
   if (view.phase === 'finished') return ['Sessione conclusa','Hai chiuso con '+fiches(view.players[0].balance)+'. Puoi ricominciare con una nuova sessione.'];
   return [view.players[view.turn]?.name ?? 'Il banco',view.phase === 'bet' ? 'Prepara la sua posta.' : 'Decide sulla propria mano.'];
 }

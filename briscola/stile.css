@@ -105,7 +105,7 @@ button { font: inherit; color: inherit; cursor: pointer; }
   padding: .2em .75em;
   border-bottom: 1px solid #d5ab7366;
 }
-.player { bottom: 2%; }
+.player { bottom: 2%; width: max-content; max-width: 96%; text-align: center; }
 #stock-count {
   white-space: nowrap;
   transform: translate(-50%, -50%);

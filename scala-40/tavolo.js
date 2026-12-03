@@ -57,7 +57,6 @@
   const sound = document.querySelector('.table-sound');
   const nextDeal = scorecard.querySelector('[data-action="next"]');
   const rematch = scorecard.querySelector('[data-action="rematch"]');
-  const instructions = hint.textContent;
   const suitNames = { '♣': 'fiori', '♦': 'quadri', '♥': 'cuori', '♠': 'picche' };
   const name = card => card.suit ? card.rank + ' di ' + suitNames[card.suit] : 'jolly';
   let pointer;
@@ -328,7 +327,7 @@
       : replacement ? 'Seleziona le carte per riusare il jolly. Esc per annullare lo scambio.'
       : selected.size
       ? `${selected.size === 1 ? '1 carta scelta' : selected.size + ' carte scelte'}. Trascina la presa o clicca un segno dorato per inserirla.`
-      : instructions;
+      : '';
     if (message) feedback.textContent = message;
     updateMeldCheck();
     redraw();

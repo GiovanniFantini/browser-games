@@ -181,8 +181,9 @@ function updateWallet(){
   for(const chip of document.querySelectorAll('[data-denom]'))chip.disabled=!enabled||prepared+Number(chip.dataset.denom)>max;
   $('#minus').disabled=$('#clear').disabled=!enabled||!prepared;
   const place = $('#place-offer');
-  place.hidden = !enabled || prepared < min;
-  place.textContent = 'Offri ' + prepared;
+  place.hidden = !enabled;
+  place.disabled = prepared < min;
+  place.textContent = place.disabled ? 'Offerta minima ' + min : 'Offri ' + prepared;
   $('.purse').hidden = !enabled;
 
 }
@@ -451,7 +452,7 @@ document.addEventListener('keydown',e=>{
   }
 });
 document.addEventListener('click',async e=>{
-  if(e.detail && (performance.now()<ignoreClickUntil || (e.detail>1 && e.target.closest('#pass,#tray,#draw,[data-draw]'))))return;
+  if(e.detail && (performance.now()<ignoreClickUntil || (e.detail>1 && e.target.closest('#pass,#tray,#place-offer,#draw,[data-draw]'))))return;
   const button=e.target.closest('button');
   if(!button||button.disabled)return;
   wakeAudio();

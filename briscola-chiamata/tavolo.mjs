@@ -279,17 +279,24 @@ function pointControls(parent, enabled) {
     chip.textContent = chosenTarget + ' pt';
     chip.setAttribute('aria-label','Offri ' + chosenTarget + ' punti');
     chip.title = chip.getAttribute('aria-label');
+    for (const [change, button] of increments) {
+      const atLimit = change < 0 ? chosenTarget === minimum : chosenTarget === 120;
+      if (atLimit && button === document.activeElement) chip.focus({ preventScroll:true });
+      button.disabled = !enabled || atLimit;
+    }
   }
   function changeButton(change) {
     const unit = node('button','increment',(change > 0 ? '+' : '') + change);
     unit.type = 'button';
-    unit.disabled = !enabled;
+    unit.title = change < 0 ? 'Riduci di un punto' : 'Aumenta di ' + change + (change === 1 ? ' punto' : ' punti');
+    unit.setAttribute('aria-label', unit.title);
     unit.addEventListener('click',() => adjust(change));
     return unit;
   }
   chip.addEventListener('wheel', event => { if (!enabled) return; event.preventDefault(); adjust(event.deltaY < 0 ? 1 : -1); }, { passive:false });
+  const increments = new Map([-1,1,5,10].map(change => [change,changeButton(change)]));
   adjust(0);
-  stake.append(changeButton(-1),chip,changeButton(1),changeButton(5),changeButton(10));
+  stake.append(increments.get(-1),chip,increments.get(1),increments.get(5),increments.get(10));
   parent.append(stake);
 }
 
@@ -385,7 +392,7 @@ function inputKey(control) {
 
 function rememberFocus() {
   const focused = document.activeElement;
-  if (focused === byId('status')) return;
+  if (focused === byId('panel-title')) return;
   const group = focused?.closest('#actions, #hand');
   if (!group) { focusBookmark = null; return; }
   const controls = [...group.querySelectorAll('button,input')];
@@ -400,7 +407,7 @@ function restoreFocus() {
   const next = controls.find(control => inputKey(control) === key)
     ?? controls[Math.max(0, Math.min(index, controls.length - 1))]
     ?? enabled(group === 'hand' ? 'actions' : 'hand')[0]
-    ?? byId('status');
+    ?? byId('panel-title');
   next.focus({ preventScroll:true });
 }
 
@@ -496,7 +503,6 @@ function synchronize() {
         newest = displayTrick.plays.at(-1).card;
       } else if (view.trick.length === before.trick.length + 1) newest = view.trick.at(-1).card;
     } else {
-      byId('scorebook').open = false;
       lastTargetKey = '';
     }
     render(newest);

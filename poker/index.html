@@ -24,7 +24,7 @@
       <section id="arena" aria-label="Tavolo a quattro posti">
         <canvas id="scene" aria-hidden="true"></canvas>
         <div class="rim" aria-hidden="true"></div>
-        <div class="game-info"><span id="hand-number"></span><span class="dot">◆</span><span id="phase"></span><span id="heading" role="status"></span></div>
+        <div class="game-info"><span id="hand-number"></span><span class="dot">◆</span><span id="phase"></span><span role="status"><span id="heading"></span><span id="action-hint" class="sr-only"></span></span></div>
         <div class="seat left" id="seat-1"></div>
         <div class="seat north" id="seat-2"></div>
         <div class="seat right" id="seat-3"></div>
@@ -66,7 +66,7 @@
         </section><button id="show-gesture">Mostra il gesto</button></dialog>
   <dialog id="rules"><button class="close" aria-label="Chiudi">×</button><small class="eyebrow">Il libretto del tavolo</small><h2>Poker a cinque carte</h2>
     <p>Quattro giocatori iniziano con 40 fiches. Ogni mano prevede un ante di 2, cinque carte private, un giro di puntate, un cambio e un secondo giro. Inizia il posto a sinistra del mazziere.</p>
-    <h3>Sul panno</h3><p>Bussa per dare la parola. Per puntare prepara le fiches nel piattino e trascinalo sul piatto, oppure fai clic sul piattino. La cifra è il tuo impegno totale nel giro. La rotellina, il tasto −1 e Azzera correggono la scelta. Trascina la pila «Tutte» per l’all-in. Per ritirarti porta la mano coperta nella fessura «Abbandona», oppure seleziona la mano e poi la fessura.</p>
+    <h3>Sul panno</h3><p>Bussa per dare la parola. Per puntare prepara le fiches nel piattino e trascinalo sul piatto, oppure fai clic sul piattino o sul piatto. La cifra è il tuo impegno totale nel giro. La rotellina, il tasto −1 e Azzera correggono la scelta. Trascina la pila «All-in» per l’all-in. Per ritirarti porta la mano coperta nella fessura «Abbandona», oppure seleziona la mano e poi la fessura.</p>
     <h3>Il cambio</h3><p>Sfila le carte sul vassoio del cambio oppure selezionale con un clic. Ripeti il gesto per riprendere una carta. Consegna il gruppo al centro o fai clic sul vassoio per confermare, anche vuoto. Gli altri giocatori vedono solo quante carte hai cambiato.</p>
     <h3>Puntate e premi</h3><p>Si può aprire da 2 con qualsiasi mano. Un rilancio pieno aumenta la posta almeno dell’ultimo rialzo pieno. Un all-in più corto resta valido; il diritto a rilanciare si riapre quando gli aumenti affrontati raggiungono un rialzo pieno. Ai piatti laterali partecipano solo i giocatori che ne hanno coperto la posta e sono ancora in mano. Le fiches senza chiamata tornano al proprietario.</p>
     <p>Allo showdown si scoprono le mani da sinistra del mazziere. In ordine crescente valgono carta alta, coppia, doppia coppia, tris, scala, colore, full, poker e scala colore. L’asso vale anche 1 nella scala A–2–3–4–5. A parità contano tutte le carte di spareggio, poi si divide. Le fiches dispari vanno in senso orario da sinistra del mazziere.</p>

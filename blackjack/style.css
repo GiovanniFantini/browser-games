@@ -60,7 +60,7 @@ dialog{background:#252b24;border:1px solid #a68e60;color:var(--ink);border-radiu
 #shoe {touch-action:none}
 #shoe:enabled,.ring:enabled {color:#fff3d4}
 #seat-1 .balance-tag,#seat-2 .balance-tag {display:none}
-#arena .foot {display:flex;justify-content:center;align-items:center;gap:6px}
+#arena .foot {display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:6px}
 #arena #notice {margin:0;font-size:12px}
 #notes .situation {min-height:0}
 #notes .register {margin:18px 0;padding-top:12px;border-top:1px solid var(--line)}
@@ -69,7 +69,9 @@ dialog{background:#252b24;border:1px solid #a68e60;color:var(--ink);border-radiu
  .your-space {display:grid;grid-template-columns:1fr 1fr;grid-template-rows:auto auto;gap:3px}
  .your-space .human {width:100%;grid-column:1/-1;grid-row:1}
  .your-space .object-zone {width:100%;gap:4px;display:flex;justify-content:center;flex-wrap:wrap}
+ .your-space .object-zone:has(#tray:not([hidden])) {grid-column:1/-1}
+ .your-space .extras:not(:has(button:not([hidden]))) {display:none}
  .mast {flex-wrap:wrap;gap:4px}
  .mast nav {flex-wrap:wrap}
- #arena {grid-template-rows:24px minmax(100px,1fr) 32px minmax(98px,1fr) minmax(190px,1.3fr) 24px}
+ #arena {grid-template-rows:24px minmax(100px,1fr) 32px minmax(98px,1fr) minmax(190px,1.3fr) minmax(24px,auto)}
 }

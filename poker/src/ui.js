@@ -141,7 +141,10 @@ function wallet(){
   const base = players[0].roundBet;
   $('#wallet').inert = !!retry;
   $('#wallet').hidden = !canPay;
-  set('#bet-label',draft ? 'Punta '+draft : '');
+  const isCall = legal.call && draft===base+legal.callAmount;
+  set('#bet-label',isCall ? 'Chiama '+legal.callAmount : draft ? 'Punta '+draft+(bet && draft<legal.minBet && draft!==legal.maxBet?' · Min '+legal.minBet:'') : '');
+  const potAction = draft ? 'Conferma la puntata di '+draft : legal.call ? 'Chiama '+legal.callAmount : legal.check ? 'Bussa' : '';
+  $('#pot-zone').setAttribute('aria-label',['Piatto '+view.pot,potAction].filter(Boolean).join('. '));
   $('#pot-zone').title = draft ? 'Conferma la puntata preparata' : 'Piatto';
   set('#balance',players[0].balance+' fiches');
   set('#draft',draft);
@@ -178,7 +181,7 @@ function render(){
   else if(armed)hint='Porta la mano coperta su Abbandona. Un clic sulla mano annulla.';
   else if(legal.call)hint='Per vedere servono '+legal.callAmount+' fiches. Puoi anche lasciare la mano'+(legal.bet?' o rilanciare.':'.');
   else hint='Bussa sul panno per dare la parola o porta una puntata nel piatto.';
-  set('#status',hint);$('#show-gesture').hidden=turn!==0 || !!result;
+  set('#status',hint);set('#action-hint',turn===0?' '+hint:'');$('#show-gesture').hidden=turn!==0 || !!result;
   $('#deck').hidden=!result;set('#deck-label',phase==='finished'?'Nuova sessione':'Prossima mano');
   $('#result').hidden=!result;set('#winners',resultText());
   $('#log').replaceChildren(...(view.actions.length?view.actions.slice(-4).map(a=>node('li','',actionText(a))):[node('li','','Ante raccolti · '+view.pot+' fiches')]));

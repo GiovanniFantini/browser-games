@@ -51,10 +51,13 @@ main{width:min(97%,1730px);margin:auto}button,a{font:inherit;color:inherit}butto
 #level-menu small{display:block;margin-left:2em;font-size:.85em}
 #lobby-exit{color:inherit} #confirm [hidden]{display:none}
 
-.layout { display:block; }
+.layout { display:grid;grid-template-columns:1fr;grid-template-rows:minmax(0,1fr) auto;gap:0; }
+.table-feedback {display:flex;align-items:center;justify-content:center;flex-wrap:wrap;column-gap:12px;color:#ffedc7;background:#30261c}
+.table-feedback #notice:not(:empty),.table-feedback #retry {margin:3px 6px}
+.table-feedback #retry {color:inherit}
 #arena { width:100%;height:100%;min-height:440px; }
 #wallet {
- position:absolute;bottom:15%;left:12%;width:clamp(125px,16%,205px);
+ position:absolute;z-index:1;bottom:15%;left:12%;width:clamp(125px,16%,205px);
  padding:12px 15px;border:1px solid #ad8c52;border-radius:20px;
  background:linear-gradient(140deg,#4b3927,#2e241b);color:#f3dfb2;
  box-shadow:inset 0 0 0 3px #604d35,0 4px 8px #18120e80;

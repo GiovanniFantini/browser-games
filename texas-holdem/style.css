@@ -95,7 +95,7 @@ body { background: radial-gradient(ellipse at 30% 0, #26354d, #0d1421 65%); }
 .table-message { position: absolute; top: 8px; right: 12px; max-width: 54%; text-align: right; font-size: 13px; }
 .table-message p:not(:empty) { padding: 6px 10px; background: #101927ef; border-radius: 6px; }
 #register:not([open]) { display: none; }
-#register[open] { display: block; padding: 22px; background: #1b293b; }
+#register[open] { overflow: auto; display: block; padding: 22px; background: #1b293b; }
 #register section { margin-block: 16px; }
 #register #bounds { margin-block: 4px; }
 @media (max-width: 700px) {
@@ -107,7 +107,7 @@ body { background: radial-gradient(ellipse at 30% 0, #26354d, #0d1421 65%); }
   .table-message { max-width: 58%; font-size: 11px; }
 }
 #fold {
-  position: absolute; top: 50%; left: calc(100% + 10px); transform: translateY(-50%);
+  position: relative;
   display: grid; justify-items: center; gap: 5px; min-width: 62px;
   padding: 6px 9px; border: 1px dashed #c1a68b99; border-radius: 6px;
   background: #102139ab; color: #e8cdb5; font-size: 12px;
@@ -115,4 +115,13 @@ body { background: radial-gradient(ellipse at 30% 0, #26354d, #0d1421 65%); }
 #fold::before { content: ''; width: 15px; height: 19px; border: 1px solid #bc9d76; border-radius: 2px; transform: rotate(9deg); box-shadow: -3px 1px #52505a; }
 #check { border-style: dashed; background: #162e3e; }
 #call::before { content: ''; display: inline-block; vertical-align: middle; margin-right: 7px; width: 12px; height: 9px; border: 2px dashed #e2c89b; border-radius: 50%; background: #915949; box-shadow: 0 2px #785241; }
-@media (max-width: 700px) { #fold { min-width: 46px; left: calc(100% + 4px); } }
+@media (max-width: 700px) { #fold { min-width: 46px; } }
+
+.sr-turn { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+#pot-layers { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: thin; justify-content: safe center; }
+#seat-0 .seat-wager { top: 50%; bottom: auto; left: calc(100% + 3px); transform: translateY(-50%); }
+
+@media (max-width: 700px) {
+  #seat-0 .seat-wager { top: auto; bottom: calc(100% + 3px); left: 50%; transform: translateX(-50%); }
+}

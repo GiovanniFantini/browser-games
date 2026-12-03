@@ -74,7 +74,7 @@ h1,h2,h3,p { margin: 0; }
 .played figcaption { position:absolute; top:100%; left:50%; transform:translateX(-50%); padding:1px 4px; border-radius:3px; color:#f6ecd1; background:#172e24ed; font-size:10px; line-height:1.2; text-align:center; white-space:nowrap; }
 .played.enter { animation:lay .24s ease-out; }
 @keyframes lay { from { opacity:.15; transform:translate(calc(-50% + var(--from-x)),calc(-50% + var(--from-y))) rotate(var(--angle)) scale(.86); } }
-#exposure { position:absolute; bottom:3%; left:50%; transform:translateX(-50%); white-space:nowrap; border-radius:12px; padding:4px 11px; color:#f9e3b2; background:#20271ded; font-size:12px; }
+#exposure { position:absolute; bottom:29%; left:50%; transform:translateX(-50%); white-space:nowrap; border-radius:12px; padding:4px 11px; color:#f9e3b2; background:#20271ded; font-size:12px; }
 .workbench { color:#eee2c5; display:grid; grid-template-columns:clamp(100px,10vw,170px) 1fr; gap:10px; align-items:center; padding:12px clamp(12px,1.45vw,32px); background:linear-gradient(180deg,#2c2d25,#272a22); border:1px solid #5c5b40; border-top:2px solid #8a7952; border-radius:0 0 10px 10px; }
 .hand-caption h2 { font:400 clamp(18px,1.65vw,29px)/1.12 var(--serif); margin-top:4px; letter-spacing:-.04em; }
 .hand-caption .eyebrow { color:#b3ae92; }
@@ -177,12 +177,14 @@ body { background:radial-gradient(ellipse at 38% 0%,#263d36,transparent 58%),#10
 .club { max-width:1540px; }
 .layout { display:block; height:calc(100dvh - 105px); min-height:560px; }
 #arena { width:100%; height:100%; border-radius:14px; }
-.seat[data-seat="0"] { left:12%; top:81%; }
+.seat[data-seat="0"] { left:2%; top:auto; bottom:5px; width:auto; max-width:60%; display:flex; align-items:center; gap:5px; transform:none; }
+.seat[data-seat="0"] .seat-pennant { position:static; transform:none; }
+.seat[data-seat="0"] .seat-detail { min-height:0; padding:0; }
 .turn-cue { position:absolute; top:5.7%; left:18px; max-width:25%; color:#f0e2bd; text-shadow:0 1px 5px #17251c; }
 #phase-label { display:none; }
 #panel-title { display:block; font:500 clamp(15px,1.3vw,20px)/1.15 var(--serif); }
 #status, #hand-count, #hand-title { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); }
-#stage:is([data-phase=result],[data-phase=finished],[data-phase=redeal]) #status { position:static; width:auto; height:auto; clip-path:none; display:block; font-size:12px; }
+#stage:is([data-phase=result],[data-phase=finished],[data-phase=redeal]) #status { position:static; width:auto; height:auto; clip-path:none; display:block; font-size:12px; color:inherit; }
 #drop-zone { top:25%; bottom:40%; }
 #actions { position:absolute; left:12%; right:12%; top:61%; margin:0; display:flex; align-items:center; justify-content:center; flex-wrap:wrap; gap:8px; }
 #actions:empty { display:none; }
@@ -192,10 +194,10 @@ body { background:radial-gradient(ellipse at 38% 0%,#263d36,transparent 58%),#10
 .stake .token { min-width:58px; }
 .suits { display:flex; flex-wrap:wrap; justify-content:center; }
 .suit { padding:5px 10px; }
-.workbench { display:flex; position:absolute; inset:auto 0 1%; justify-content:center; height:22%; border:0; background:none; padding:0 2%; }
+.workbench { display:flex; position:absolute; inset:auto 0 48px; justify-content:center; height:17%; border:0; background:none; padding:0 2%; }
 #hand { width:min(78%,940px); gap:clamp(1px,.5vw,7px); }
 .hand-card { width:min(11.9%,11.2vh); }
-.hand-caption { position:absolute; right:2%; bottom:7%; max-width:18%; }
+.hand-caption { position:absolute; right:2%; bottom:-40px; max-width:35%; }
 #role { margin:0; font-size:clamp(10px,1vw,15px); text-shadow:0 1px 4px #171e14; }
 #ledger { position:fixed; width:min(420px,90vw); max-height:80dvh; margin:auto; }
 #ledger .ledger-header { padding-right:40px; }
@@ -209,6 +211,6 @@ body { background:radial-gradient(ellipse at 38% 0%,#263d36,transparent 58%),#10
   .sample { min-width:29px; min-height:35px; }
   .sample small { display:none; }
   #hand { width:92%; }
-  .hand-caption { right:3%; bottom:0; max-width:42%; }
+  .hand-caption { right:3%; bottom:-40px; max-width:35%; }
   .turn-cue { top:7%; left:10px; }
 }

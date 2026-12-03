@@ -110,7 +110,7 @@ function panel() {
     return [view.showdown?'Showdown':'Mano conclusa',next.refund?'Restituisci la quota':'Assegna il piatto',potName(next,view.payments.length)+' da '+fiches(next.amount)+'. '+explanation+hand];
   }
   if(view.phase==='result') return ['Mano conclusa',place>1?'Hai chiuso al '+place+'° posto':'Piatti assegnati', place>1?'Puoi seguire il tavolo fino al vincitore o iniziare un nuovo torneo.':'Tocca il mazzo per distribuire la mano successiva.'];
-  if(view.turn===0) return [streets[view.street],'A te la parola',view.legal.check?'Puoi bussare per restare in gioco, puntare se disponibile o scartare.':'Per restare in gioco servono '+fiches(view.legal.callAmount)+'. Puoi vedere, rilanciare se disponibile o scartare.'];
+  if(view.turn===0) return [streets[view.street],'A te la parola',view.legal.check?'Puoi bussare per restare in gioco, puntare se disponibile o passare.':'Per restare in gioco servono '+fiches(view.legal.callAmount)+'. Puoi vedere, rilanciare se disponibile o passare.'];
   const next=view.players[view.turn];
   return [streets[view.street],next.name+' ha la parola',place>1?'Sei al '+place+'° posto. Puoi seguire il torneo o cominciarne un altro.':'La decisione spetta a '+next.name+'. Tieni premuto sul tavolo per accelerare.'];
 }
@@ -122,14 +122,15 @@ function render() {
   txt('#round','Mano '+view.round); txt('#blinds','Bui '+view.smallBlind+' / '+view.bigBlind);
   txt('#street',view.showdown?'Showdown':streets[view.street]);txt('#pot-value','Piatto '+view.pot);
   const [phase,heading,status]=panel();
-  txt('#outcome',view.phase==='play'?'':view.phase==='pay'?status:heading);txt('#phase',phase);txt('#heading',heading);txt('#status',status);
+  txt('#turn-announcement',view.phase==='pay'||(view.phase==='play'&&view.turn===0)?heading+'. '+status:'');
+  txt('#outcome',view.phase==='play'?'':heading);txt('#phase',phase);txt('#heading',heading);txt('#status',status);
   txt('#balance',fiches(human.balance));txt('#street-label',streets[view.street]);
   txt('#audio',muted?'Suono spento':'Suono');$('#audio').setAttribute('aria-pressed',String(!muted));
   $('#wager').hidden=!legal.raise && !(legal.call && legal.callAmount===human.balance);
   const amount=draft || legal.minRaiseTo || human.streetBet;
   txt('#draft',amount);$('#draft').disabled=!draft || !!retry;$('#clear').disabled=!draft||!!retry;
   const raiseWord=view.currentBet?'Rilancia':'Punta';
-  txt('#raise',raiseWord+' a '+amount); txt('#call',legal.callAmount===human.balance?'Vedi all-in '+legal.callAmount:'Vedi '+legal.callAmount);
+  txt('#raise',raiseWord+' a '+amount+(legal.raise && amount<legal.minRaiseTo?' · Min '+legal.minRaiseTo:'')); txt('#call',draft&&!legal.raise&&legal.callAmount===human.balance?'Conferma all-in '+legal.callAmount:legal.callAmount===human.balance?'Vedi all-in '+legal.callAmount:'Vedi '+legal.callAmount);
   const locked=!!retry||busy;
   $('#restart').disabled=locked;$('#restart-yes').disabled=locked;
   for(const action of ['fold','call','check','raise','next']) {
@@ -299,7 +300,10 @@ function human(type) {
   if(busy||retry||!view.legal[type])return;
   if(type==='raise'){
     const amount=draft||view.legal.minRaiseTo;
-    if(amount<view.legal.minRaiseTo||amount>view.legal.maxRaiseTo)return;
+    if(amount<view.legal.minRaiseTo||amount>view.legal.maxRaiseTo){
+      txt('#notice','Prepara un totale da '+view.legal.minRaiseTo+' a '+view.legal.maxRaiseTo+'.');
+      return;
+    }
     play({type,seat:0,amount});
   }else play({type,seat:0});
 }

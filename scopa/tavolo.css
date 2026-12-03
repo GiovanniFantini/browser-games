@@ -27,6 +27,7 @@ main { max-width: 1500px; margin: auto; padding: 12px clamp(8px, 2.3vw, 34px) 16
 .table {
   position: relative;
   isolation: isolate;
+  container-type: inline-size;
   margin: 0 auto;
   width: min(100%, max(700px, calc((100svh - 144px) * 1200 / 610)));
   aspect-ratio: 1200 / 610;
@@ -285,12 +286,19 @@ select {
   color: #fff3cb; font: 600 clamp(.7rem, 1.1vw, 1.05rem) Georgia, serif;
   text-shadow: 0 1px 3px #162c22; pointer-events: none;
 }
-.turno-tavolo:empty, .turno-tavolo[hidden] { display: none; }
-.table-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.turno-tavolo:empty { display: none; }
+#mostra-dettaglio { display: block; margin: .6rem auto 0; border: 0; padding: .35rem .7rem;
+  background: transparent; color: #384b40; text-decoration: underline; cursor: pointer; }
+#mostra-dettaglio[aria-expanded="false"] + .table-status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 .pannello-conteggio { inset: auto; top: 23%; left: 50%; width: min(94%, 540px);
   transform: translateX(-50%); padding: 0; display: block; z-index: 3; }
 .pannello-conteggio summary { width: max-content; margin: auto; padding: .5em .9em;
   color: #fff0cf; background: #394d3e; border: 1px solid #c1a477; border-radius: .4rem;
   cursor: pointer; pointer-events: auto; }
 .pannello-conteggio .conteggio-smazzata { width: 100%; pointer-events: auto; }
-.pannello-conteggio[hidden] { display: none; }
+@container (max-width: 1150px) {
+  .pannello-conteggio[open] {
+    top: 4%; left: auto; right: 2%; transform: none;
+    width: min(66%, 540px); max-height: 92%; overflow: auto; pointer-events: auto;
+  }
+}
