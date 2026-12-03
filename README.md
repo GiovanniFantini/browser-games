@@ -62,6 +62,6 @@ I comandi senza suffisso nella radice avviano e verificano il primo gioco. I com
 
 La build di Dragon Ball produce file statici in `games/dragon-ball/dist/`, senza backend. Il servizio di hosting resta da scegliere.
 
-NIGHT CIRCUIT è disponibile sulla [GitHub Pages pubblica](https://giovannifantini.github.io/browser-games/). Il selettore apre [NIGHT CIRCUIT](https://giovannifantini.github.io/browser-games/guida/) o [Time Defense](https://giovannifantini.github.io/browser-games/time-defense/). È disponibile anche su [Sites](https://night-circuit-neon-streets.weproject-6682.chatgpt.site), con accesso privato tramite account ChatGPT. I sorgenti sono nel branch codex/release-night-circuit del repository GitHub browser-games; dettagli e salvataggi fra PC sono nella [documentazione del gioco](games/night-circuit/docs/pubblicazione.md).
+NIGHT CIRCUIT è disponibile sulla [GitHub Pages pubblica](https://giovannifantini.github.io/browser-games/). Il selettore apre [NIGHT CIRCUIT](https://giovannifantini.github.io/browser-games/guida/) o [Time Defense](https://giovannifantini.github.io/browser-games/time-defense/). È disponibile anche su [Sites](https://night-circuit-neon-streets.weproject-6682.chatgpt.site), con accesso privato tramite account ChatGPT. I sorgenti sono nel branch main del repository GitHub browser-games; dettagli e salvataggi fra PC sono nella [documentazione del gioco](games/night-circuit/docs/pubblicazione.md).
 
 Nessuna pipeline CI/CD è stata creata o modificata.

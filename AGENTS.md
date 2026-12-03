@@ -16,6 +16,7 @@ Leggere il README generale e, prima di intervenire su un gioco, il suo README, i
 
 ## Modalità di lavoro
 
+- Sviluppare su `main`, salvo indicazione diversa di Giovanni.
 - Lavorare per tappe giocabili e verificabili, conservando l'obiettivo completo concordato.
 - Una demo o una tappa tecnica non equivale al completamento del gioco.
 - Preferire soluzioni semplici e leggere, con dipendenze motivate da esigenze reali.
