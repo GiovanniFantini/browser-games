@@ -97,18 +97,53 @@ function renderSeat(seat) {
   });
   el.replaceChildren(header,hands);
 }
+document.querySelector('.call-replay').addEventListener('click', () => document.getElementById('next').click());
+function showCall(kind, title, detail) {
+  const panel = document.querySelector('.table-call');
+  const final = kind === 'final';
+  const arena = document.querySelector('#arena');
+  if (final && panel.parentElement !== arena) arena.append(panel);
+  if (!final && panel.parentElement === arena) document.querySelector('.mast').after(panel);
+  panel.querySelector('.call-replay').hidden = !final;
+  panel.hidden = false;
+  panel.dataset.kind = kind;
+  for (const [selector, value] of [['.call-title', title], ['.call-detail', detail]]) {
+    const field = panel.querySelector(selector);
+    if (field.textContent !== value) field.textContent = value;
+  }
+}
+function settlement() {
+  const payments = view.payments.filter(payment => payment.seat === 0);
+  const hands = payments.map(payment => {
+    const hand = payments.length > 1 ? 'Mano '+(payment.hand+1)+' · ' : '';
+    const delta = payment.delta > 0 ? '+'+payment.delta : String(payment.delta);
+    return hand+(payment.reason === 'push' ? 'Pareggio, posta restituita' : reasons[payment.reason])+' ('+delta+')';
+  });
+  const net = payments.reduce((sum,payment) => sum + payment.delta,0);
+  return hands.join(' / ')+' · Bilancio '+(net>0?'+':'')+net+' fiches.';
+}
 function helpText() {
-  if (legal('bet')) return ['La tua puntata',draft ? 'Hai preparato '+draft+' fiches. Tocca il cerchio per puntarle o «−2» per ridurre la posta.' : 'Scegli una fiche o trascinala sul cerchio. Puoi puntare da 2 a '+view.legal.maxBet+'.'];
+  if (legal('bet')) return ['Tocca a te · Puntata',draft ? 'Clicca Punta '+draft+' per confermare, oppure −2 per ridurre la posta.' : 'Scegli una fiche. Puoi puntare da 2 a '+view.legal.maxBet+'.'];
   if (view.phase === 'play' && view.turn === 0) {
+    const hands = view.players[0].hands, hand = hands[view.activeHand];
+    const title = hands.length === 1 ? 'Tocca a te' : 'Tocca a te · Mano '+(view.activeHand+1)+' di '+hands.length;
     const extras = [];
-    if (legal('double')) extras.push('Porta la fiche dorata sulla mano per raddoppiare.');
-    if (legal('split')) extras.push('Trascina una carta sul cerchio per dividere la coppia.');
-    return ['La tua mano'+(view.players[0].hands.length>1?' '+(view.activeHand+1):''),'Prendi una carta dal sabot. Per stare, scorri sul cerchio «Stai» o toccalo. '+extras.join(' ')];
+    if (legal('double')) extras.push('×2 raddoppia con altre '+fiches(hand.stake)+'.');
+    if (legal('split')) extras.push('Dividi aggiunge '+fiches(hand.stake)+' per la seconda mano.');
+    return [title+' · Totale '+hand.total,'Clicca Chiedi carta oppure Stai. '+extras.join(' ')];
   }
   if (view.phase === 'bank') return ['Gioca il banco','Il banco pesca fino a 17 e sta anche sul 17 morbido.'];
-  if (view.phase === 'pay') return ['Il banco paga','Tocca il cerchio per regolare la prossima posta.'];
-  if (view.phase === 'result') return ['Mano conclusa','Trovi gli esiti nel Taccuino. Tocca il cerchio per aprire la mano successiva.'];
-  if (view.phase === 'finished') return ['Sessione conclusa','Hai chiuso con '+fiches(view.players[0].balance)+'. Puoi ricominciare con una nuova sessione.'];
+  if (view.phase === 'pay') {
+    const last = view.payments.filter(payment => payment.seat === 0).at(-1);
+    const personal = last ? 'La tua mano '+(last.hand+1)+' · '+reasons[last.reason]+'. ' : '';
+    return ['Tocca a te · Pagamenti',personal+'Clicca Regola la posta per il prossimo confronto.'];
+  }
+  if (view.phase === 'result') return ['Mano conclusa',settlement()+' Clicca Altra mano.'];
+  if (view.phase === 'finished') {
+    const balance = view.players[0].balance, net = balance-60;
+    const title = net>0 ? 'Hai guadagnato '+fiches(net) : net<0 ? 'Hai perso '+fiches(-net) : 'Sessione in pari';
+    return [title,(view.round>=12?'Dodicesima mano conclusa. ':'Saldo sotto la posta minima. ')+'Saldo finale '+fiches(balance)+'.'];
+  }
   return [view.players[view.turn]?.name ?? 'Il banco',view.phase === 'bet' ? 'Prepara la sua posta.' : 'Decide sulla propria mano.'];
 }
 function render() {
@@ -126,7 +161,7 @@ function render() {
   $('.discard-rack').classList.toggle('full',view.discardCount>0);
   set('#shoe-label',legal('hit')?'Chiedi carta':'Sabot'); set('#shoe-count',view.shoeCount); $('#shoe').disabled = !legal('hit');
   set('#balance',view.players.map((player,i)=>(i===0?'Tu':player.name)+' '+fiches(player.balance)).join(' · ')); set('#escrow','Sul panno '+view.escrow);
-  const [heading,status] = helpText(); set('#heading',heading); set('#status',status); set('#phase',phases[view.phase]);
+  const [heading,status] = helpText(); showCall(view.phase==='finished'?'final':view.turn===0||view.phase==='pay'?'act':view.phase==='result'?'round':'wait',heading,status); set('#heading',heading); set('#status',status); set('#phase',phases[view.phase]);
   set('#audio',muted?'Suono spento':'Suono'); $('#audio').setAttribute('aria-pressed',String(!muted));
   $('#tray').hidden = !legal('bet'); $('#draft').hidden = !draft; $('#draft').dataset.amount = draft; $('#draft').disabled = !draft || !!retry;
   $('#stake-zone').disabled = !!retry;
@@ -135,7 +170,7 @@ function render() {
   $('#felt').hidden = !legal('stand'); $('#split').hidden = !legal('split');
   $('#double-chip').hidden = !legal('double');
   const stake = view.players[0].hands[view.activeHand]?.stake;
-  set('#double-chip','+'+(stake||0)); $('#double-chip').setAttribute('aria-label','Raddoppia la posta con '+stake+' fiches'); $('#double-chip').title = 'Raddoppia con una seconda posta di '+stake;
+  set('#split','Dividi · +'+(stake||0)); set('#double-chip','×2'); $('#double-chip').setAttribute('aria-label','Raddoppia la posta con '+stake+' fiches'); $('#double-chip').title = 'Raddoppia con una seconda posta di '+stake;
   $('#next').hidden = view.phase!=='finished' && !legal('next'); set('#next',view.phase==='finished'?'Rivincita':view.phase==='pay'?'Regola la posta':'Altra mano');
   $('#demo').hidden = !legal('bet')&&!legal('stand');
   $$('[data-denom]').forEach(chip => {

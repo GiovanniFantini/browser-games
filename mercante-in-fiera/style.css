@@ -149,7 +149,7 @@ dialog p{font-size:.93rem;line-height:1.45;margin:7px 0}
 #restart::backdrop { background:rgba(31,25,16,.91); }
 
 .show{display:block}
-.arena{min-height:min(655px,calc(100svh - 110px));grid-template-rows:auto 1fr auto auto}
+.arena{min-height:min(655px,calc(100svh - 174px));grid-template-rows:auto 1fr auto auto}
 .bidding-floor{grid-template-columns:minmax(80px,170px) minmax(0,760px);justify-content:center}
 .display :where(#lot-cards) > .figure{width:min(27%,clamp(90px,18vh,172px))}
 .auction-rail{position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px clamp(12px,3vw,42px);background:linear-gradient(#493826,#30281e);border-top:2px solid #b39765}
@@ -170,3 +170,48 @@ body[data-phase="finished"] #buyers .funds{display:inline}
 .cashbox{margin-left:auto}
 #cash .album{margin-top:15px;padding:10px}
 @media(max-width:850px){.auction-rail{flex-wrap:wrap;justify-content:center}.stage-head{gap:4px}.bidding-floor{grid-template-columns: minmax(60px,.5fr) minmax(0,2fr)}}
+
+.table-call:not([hidden]) {
+  --metal: #ffce87;
+  display: flex; align-items: baseline; justify-content: center; flex-wrap: wrap;
+  gap: .15rem 1.15rem; padding: .55rem 1rem; text-align: center;
+  background: linear-gradient(100deg,#181c1d,#293031 50%,#181c1d);
+  border-block: 1px solid #676556; color: #fff9eb; line-height: 1.25;
+}
+.table-call .call-title { font: 600 clamp(1.05rem,2vw,1.5rem)/1.15 Georgia,serif; color: var(--metal); }
+.table-call .call-detail { font: 500 clamp(.83rem,1.3vw,1.05rem)/1.35 system-ui,sans-serif; }
+.table-call[data-kind="final"] { background: radial-gradient(ellipse at top,#50402a,#171b1b 80%); border-block: 2px double var(--metal); padding-block: .9rem; }
+.table-call[data-kind="final"] .call-title { font-size: clamp(1.4rem,3vw,2.4rem); }
+@media (prefers-reduced-motion:no-preference) {
+  .table-call[data-kind="act"] .call-title, .table-call[data-kind="final"] .call-title { animation: call-arrival .36s ease-out; }
+  @keyframes call-arrival { from { opacity:.5; transform:translateY(.2em); } }
+}
+
+#arena > .table-call[data-kind="final"] {
+  position:relative; justify-self:center; margin:.4rem auto 1rem;
+  display:grid; justify-items:center; gap:.45rem; width:max-content; max-width:90%;
+  padding:.55rem 1.65rem; border:3px double var(--metal);
+  border-radius:.6rem; box-shadow:0 .6rem 1.8rem #09090799, inset 0 0 1.4rem #ffffff0a;
+}
+.call-replay:not([hidden]) { color:#1e2421; background:var(--metal); border:1px solid #fff9;
+  border-radius:.35rem; padding:.45rem 1rem; font:600 .9rem/1.2 system-ui,sans-serif; cursor:pointer; }
+.table-call[data-kind="act"] .call-title::before { content:""; display:inline-block; width:.4em; height:.4em; background:var(--metal); transform:rotate(45deg); margin-right:.45em; vertical-align:.1em; }
+
+#place-offer:enabled:not([hidden]),#draw:not([hidden]),body[data-turn="0"] .chip:enabled { outline:2px solid #f2cd88; outline-offset:2px; }
+@media(prefers-reduced-motion:no-preference) {
+  #place-offer:enabled:not([hidden]),#draw:not([hidden]),body[data-turn="0"] .chip:enabled { animation: actionable-arrival .48s ease-out; }
+  @keyframes actionable-arrival { from { outline-offset:7px; } to { outline-offset:2px; } }
+}
+
+body[data-phase="finished"] :is(#heading,#draw,.announcement) { display:none; }
+
+.final-ranking:not([hidden]) { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.55rem; margin:.1rem 0; padding:0; list-style:none; }
+.final-ranking li { display:grid; gap:.1rem; padding:.25rem .6rem; color:#f8eaca; border-top:1px solid #aa915c; font:500 .84rem/1.2 system-ui,sans-serif; }
+.final-ranking .own-rank { color:#ffdc91; border-top:2px solid currentColor; }
+@media (max-width:480px) { .final-ranking li {padding:.25rem .1rem;font-size:.75rem;} }
+
+@media (min-width:721px) {
+  body[data-phase="finished"] .arena { min-height:0; }
+  body[data-phase="finished"] .exhibit { width:min(30%,21svh,200px); }
+  body[data-phase="finished"] .bidding-floor { padding-block:4px; }
+}

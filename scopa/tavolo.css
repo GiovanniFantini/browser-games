@@ -333,3 +333,14 @@ select {
   }
   .carte-primiera { grid-template-columns: repeat(2, minmax(0, 1fr)); max-width: 78px; }
 }
+
+.turno-tavolo { left:3%; bottom:3%; border-left:3px solid #e8c87a; padding:.35em .7em; color:#fff9dd; background:#243d31; border-radius:.25em; }
+#annulla-presa:not([hidden]) { display:block; margin:0; background:#314b3e; color:white; padding:.5rem 1rem; border:1px solid #bca570; border-radius:.45rem; }
+#esito-partita:not([hidden]) { color:#fff4d6; background:#294638; padding:.45em .7em; border-radius:.35em; font:600 1.05rem/1.3 Georgia,serif; }
+
+.finale-scopa:not([hidden]) { position:absolute; z-index:5; left:50%; top:49%; transform:translate(-50%,-50%); display:grid; justify-items:center; gap:.5rem; width:max-content; max-width:90%; padding:1rem 1.7rem; border:3px double #cfb779; background:linear-gradient(140deg,#324c3a,#172d24); color:#fff1cf; border-radius:.55em; text-align:center; box-shadow:0 .6em 1.3em #101c1855; }
+.finale-scopa strong { font:600 clamp(1.2rem,2.5vw,2rem)/1.2 Georgia,serif; }
+.finale-scopa button { background:#eddebb; color:#253c2f; border:0; border-radius:.4em; padding:.45em 1em; cursor:pointer; }
+
+.pile[data-presa] { background:#294838; color:#fff9e7; border-radius:.35em; }
+.pile[data-scopa] { background:#f6dfa2; color:#382b14; outline:2px solid #977234; }

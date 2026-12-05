@@ -23,6 +23,7 @@
   <header class="masthead">
     <a href="../index.html">← Raccolta</a>
     <h1>Scopa</h1>
+    <button id="annulla-presa" type="button" hidden>Annulla scelta</button>
     <button id="nuova-partita" hidden>Nuova partita</button>
     <a href="./index.html">Libretto delle regole</a>
   </header>
@@ -50,6 +51,7 @@
         <span class="pile" data-position="right">Prese avversario</span>
         <span class="pile" data-position="deck" hidden>Mazzo</span>
         <p class="status" role="status" hidden></p>
+        <div class="finale-scopa" hidden><span>Partita conclusa</span><strong></strong><button type="button">Rivincita</button></div>
         <p class="turno-tavolo" aria-hidden="true"></p>
         <button class="mazzo-successivo" type="button" aria-label="Distribuisci la prossima smazzata"
           aria-describedby="esito-partita" hidden></button>

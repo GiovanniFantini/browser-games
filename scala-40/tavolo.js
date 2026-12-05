@@ -67,7 +67,7 @@
   let preview;
   let replacement;
   let handTargets = [];
-  const reuseHint = 'Riusa il jolly in un altro gioco oppure selezionalo con almeno due carte per calarne uno nuovo. Esc per annullare.';
+  const reuseHint = 'Riusa il jolly in un altro gioco oppure selezionalo con almeno due carte per calarne uno nuovo. Puoi cliccare Annulla scelta.';
   const showHands = view !== 'vuoto';
   const measuring = options.get('misura') === '1';
   const motion = matchMedia('(prefers-reduced-motion: reduce)');
@@ -199,13 +199,14 @@
     if (!scorecard.hidden) return;
     const result = ScalaDeal.result(round);
     const place = result.places[0];
-    scoreTitle.textContent = result.winner === null ? `${seatNames[round.seat]} ha chiuso la smazzata`
-      : result.winner === 0 ? 'Hai vinto la partita' : `${seatNames[result.winner]} ha vinto la partita`;
+    scoreTitle.textContent = result.winner === null ? (place > 1 ? `Sei fuori gara · ${place}° posto` : `${seatNames[round.seat]} ha chiuso la smazzata`)
+      : result.winner === 0 ? 'Hai vinto la partita' : `Hai perso la partita · Vince ${seatNames[result.winner]}`;
     const placement = place > 1 ? ` Ti sei piazzato al ${place}° posto.` : '';
     scorecard.querySelector('.score-summary').textContent =
       (result.winner !== null && result.winner !== round.seat
         ? `${seatNames[round.seat]} ha chiuso la smazzata. ` : '') +
-      `Soglia di eliminazione: ${ScalaDeal.eliminationLimit} punti.` + placement;
+      (result.penalties[0] == null ? '' : `In questa smazzata prendi ${result.penalties[0]} punti. `) +
+      `Il tuo totale è ${result.scores[0]}. Si esce a ${ScalaDeal.eliminationLimit} punti.` + placement;
     const table = scorecard.querySelector('tbody');
     table.replaceChildren();
     for (const [seat, label] of seatNames.entries()) {
@@ -321,10 +322,11 @@
 
   function updateHand(message) {
     hint.hidden = round.seat !== 0 || round.phase === 'closed' || (!selected.size && !replacement);
+    updateCancel();
     updateOpening();
     showHandAttachments();
     hint.textContent = handTargets.length ? 'Clicca il gioco o trascinaci la carta. Se ci sono più posizioni, scegli un segno dorato.'
-      : replacement ? 'Seleziona le carte per riusare il jolly. Esc per annullare lo scambio.'
+      : replacement ? 'Seleziona le carte per riusare il jolly. Clicca Annulla scelta per riprendere le carte.'
       : selected.size
       ? `${selected.size === 1 ? '1 carta scelta' : selected.size + ' carte scelte'}. Trascina la presa o clicca un segno dorato per inserirla.`
       : '';
@@ -333,7 +335,13 @@
     redraw();
   }
 
+  function updateCancel() {
+    document.querySelector('#annulla-scelta').hidden = round.seat !== 0 || round.phase === 'closed' ||
+      !(selected.size || pendingCollection || pendingDeclaration || preview || opening.length || replacement);
+  }
+
   function updateTurn(message) {
+    updateCancel();
     const { number, scores } = ScalaDeal.standings(round);
     sceneTitle.textContent = `Smazzata ${number} · Mazziere ${seatNames[round.dealer]}`;
     matchScore.textContent = scores.flatMap((score, seat) => score === null ? [] : [`${seatNames[seat]} ${score}`]).join(' · ');
@@ -346,9 +354,12 @@
       label.toggleAttribute('data-turn', (opponentAction || round.phase !== 'closed') && round.seat === index + 1);
       label.toggleAttribute('data-out', !round.active.includes(index + 1));
     });
+    rackLabel.toggleAttribute('data-active',round.seat===0 && round.phase!=='closed' && !opponentAction);
     updateScorecard();
     const top = round.discard.at(-1);
-    const declared = round.declaration && top ? ` Hai dichiarato l’altra copia di ${name(top)}.` : '';
+    const declarer = round.phase === 'draw'
+      ? round.active[(round.active.indexOf(round.seat) + round.active.length - 1) % round.active.length] : round.seat;
+    const declared = round.declaration && top ? ` ${declarer === 0 ? 'Hai dichiarato' : seatNames[declarer] + ' ha dichiarato'} l’altra copia di ${name(top)}.` : '';
     if (opponentAction) {
       turnHint.textContent = message + declared + ' Tieni premuto sul tavolo per accelerare.';
       return;
@@ -366,8 +377,8 @@
         : round.opened[0]
         ? 'Pesca dal tallone o usa la carta del pozzo in un gioco sul panno.'
         : 'Tocca a te. Pesca dal tallone.',
-      discard: round.opened[0] ? 'Attacca al panno, sostituisci un jolly oppure scarta nel pozzo.'
-        : 'Cala un gioco o scarta nel pozzo.',
+      discard: round.opened[0] ? 'Tocca a te · Attacca una carta o scegli lo scarto e clicca il pozzo.'
+        : 'Tocca a te · Prepara l’apertura da 40 oppure scegli una carta e clicca il pozzo per scartare.',
       done: 'Turno concluso.' + declared,
       closed: 'Smazzata chiusa.' + declared,
     }[round.phase];
@@ -677,7 +688,7 @@
     }
     const { meld, options, top, joker } = preview;
     if (!options.length) {
-      meldCaption.textContent = 'Combinazione non valida. Cambia le carte scelte o premi Esc.';
+      meldCaption.textContent = 'Combinazione non valida. Cambia le carte scelte o clicca Annulla scelta.';
       return;
     }
     if (meld) {
@@ -734,7 +745,7 @@
       top, options, joker, meld: joker ? undefined : options[0] };
     pendingCollection = pendingDeclaration = undefined;
     updateTurn(top ? 'La raccolta si conferma solo con una combinazione valida.'
-      : 'Verifica sul leggio. Premi Esc per annullare.');
+      : 'Verifica sul leggio. Clicca Annulla scelta.');
     if (preview.meld && !top) placeCheckedMeld();
     updateHand();
   }
@@ -806,7 +817,7 @@
       type: 'new', handIds: ids.filter(id => id !== joker.id), placement,
     })) {
       preview = undefined;
-      updateTurn('Conserva le carte necessarie per lo scarto o premi Esc per annullare lo scambio.');
+      updateTurn('Conserva le carte necessarie per lo scarto o annulla lo scambio.');
       updateHand();
       return;
     }
@@ -973,17 +984,17 @@
 
   function putDiscard(card, from, declared = false) {
     if (replacement) {
-      updateTurn('Prima di scartare riusa il jolly o premi Esc per annullare lo scambio.');
+      updateTurn('Prima di scartare riusa il jolly o annulla lo scambio.');
       return;
     }
     if (opening.length) {
-      updateTurn('Conferma l’apertura o premi Esc per riprendere i giochi prima di scartare.');
+      updateTurn('Conferma l’apertura o clicca Annulla scelta per riprendere i giochi prima di scartare.');
       return;
     }
     const issue = ScalaDeal.discardIssue(round, card.id, declared);
     if (issue === 'declare') {
       pendingDeclaration = { card, from };
-      updateTurn(`Hai un’altra copia di ${name(card)}. Clicca ancora il pozzo per dichiararla e scartarla, oppure premi Esc.`);
+      updateTurn(`Hai un’altra copia di ${name(card)}. Clicca ancora il pozzo per dichiararla e scartarla, oppure clicca Annulla scelta.`);
       return;
     }
     if (issue) {
@@ -1164,7 +1175,7 @@
           } else collectTo(point, ghostArea(point));
         } else if (inside(point, discardArea)) {
           if (replacement) {
-            updateTurn('Prima di scartare riusa il jolly o premi Esc per annullare lo scambio.');
+            updateTurn('Prima di scartare riusa il jolly o annulla lo scambio.');
           } else if (preview?.top && preview.options.length && (preview.meld || preview.joker === preview.top)) {
             preview.armed = preview.armed ? undefined : preview.top;
             updateTurn(preview.armed ? 'Clicca la destinazione evidenziata sul panno.' : 'Scelta annullata.');
@@ -1260,9 +1271,10 @@
       releasePointer();
       updateHand('Presa annullata.');
     });
-    addEventListener('keydown', event => {
-      if (event.key !== 'Escape' ||
-          (!pointer && !selected.size && !pendingCollection && !pendingDeclaration && !preview && !opening.length && !replacement)) return;
+    document.querySelector('#annulla-scelta').addEventListener('click', cancelSelection);
+    addEventListener('keydown', event => { if (event.key === 'Escape') cancelSelection(); });
+    function cancelSelection() {
+      if ((!pointer && !selected.size && !pendingCollection && !pendingDeclaration && !preview && !opening.length && !replacement)) return;
       if (replacement) {
         replacement = transfer = undefined;
         refreshRackCards();
@@ -1280,7 +1292,7 @@
       releasePointer();
       selected.clear();
       updateHand('Selezione annullata.');
-    });
+    }
   }
 
   function hintSelection() {

@@ -158,16 +158,17 @@ function render() {
     badge.style.left = left + '%';
     badge.style.top = top + '%';
     badge.toggleAttribute('data-winner', won);
-    badge.textContent = label + (won ? ' · Vince' : '');
+    badge.textContent = label + (won ? (seat === 0 ? ' · Prendi tu' : ' · Prende l’avversario') : '');
   }
   const rematchTarget = phase === 'finita' && targets.querySelector('.rematch');
   if (!rematchTarget) targets.replaceChildren();
   renderPileCounts(state);
   result.hidden = phase !== 'finita' || Boolean(counting);
+  byId('finale').hidden = result.hidden;
   if (phase === 'finita') {
     const [you, rival] = scores(state);
     result.textContent = (you === rival ? 'Pareggio' : you > rival ? 'Hai vinto' : 'Hai perso') + '\n' + you + ' a ' + rival;
-    byId('stock-count').textContent = 'Rivincita';
+    byId('stock-count').textContent = 'Gioca ancora';
     if (rematchTarget) rematchTarget.disabled = busy || !active || !gl || gl.isContextLost();
     else {
       const deck = target('Mazzo per la rivincita', stockPlace);
@@ -209,9 +210,19 @@ function render() {
   const unavailable = sceneFailed || !gl || gl.isContextLost();
   byId('status').classList.toggle('announced', !unavailable);
   const myTurn = !unavailable && entered && !busy && phase !== 'finita' && turn === 0;
+  const rivalTurn = !unavailable && entered && !busy && phase !== 'finita' && turn === 1;
+  const rivalLabel = stage.querySelector('.seat.rival');
+  rivalLabel.toggleAttribute('data-active', rivalTurn);
+  rivalLabel.textContent = rivalTurn ? 'Gioca l’avversario' : 'Avversario';
   const lastTrump = !state.lead && lastDraw?.card === state.briscola.carta;
-  byId('turn-cue').textContent = myTurn ? 'Tocca a te' : 'Tu';
-  if (lastTrump) byId('turn-cue').textContent += lastDraw.seat === 0
+  byId('turn-cue').toggleAttribute('data-active',myTurn);
+  byId('turn-cue').textContent = myTurn ? (phase==='risposta'?'Tocca a te · Clicca la risposta':'Tocca a te · Gioca la prima carta') : 'Tu';
+  if (trick) {
+    const [lead, reply] = trick.played.map(id => cards[id]);
+    const reason = lead.suit === reply.suit ? 'Carta più forte dello stesso seme'
+      : cards[winningCard].suit === state.briscola.seme ? 'La briscola prende' : 'Vale il seme di uscita';
+    byId('turn-cue').textContent = (trick.taker === 0 ? 'Prendi tu' : 'Prende l’avversario') + ' · ' + reason;
+  } else if (lastTrump) byId('turn-cue').textContent += lastDraw.seat === 0
     ? ' · Hai pescato la briscola scoperta' : ' · Briscola scoperta all’avversario';
   paint();
   clearTimeout(timer);
@@ -499,6 +510,7 @@ function enter() {
   byId('level-label').textContent = 'Difficoltà ' + save.difficulty;
 }
 byId('new-game').addEventListener('click', () => openLobby(false));
+byId('rematch-now').addEventListener('click', () => openLobby(false));
 byId('replace').addEventListener('click', () => openLobby(false));
 byId('resume').addEventListener('click', async () => {
   const token = generation;

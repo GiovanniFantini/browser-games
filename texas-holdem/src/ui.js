@@ -95,11 +95,26 @@ function renderSeat(p, marked) {
   txt(seat.querySelector('.seat-detail'),fiches(p.balance)+(state?' · '+state:''));
   seat.title=view.showdown && p.best ? p.name+' · '+p.best.name : '';
 }
+document.querySelector('.call-replay').addEventListener('click', () => document.getElementById('next').click());
+function showCall(kind, title, detail) {
+  const panel = document.querySelector('.table-call');
+  const final = kind === 'final';
+  const arena = document.querySelector('#arena');
+  if (final && panel.parentElement !== arena) arena.append(panel);
+  if (!final && panel.parentElement === arena) document.querySelector('.mast').after(panel);
+  panel.querySelector('.call-replay').hidden = !final;
+  panel.hidden = false;
+  panel.dataset.kind = kind;
+  for (const [selector, value] of [['.call-title', title], ['.call-detail', detail]]) {
+    const field = panel.querySelector(selector);
+    if (field.textContent !== value) field.textContent = value;
+  }
+}
 function panel() {
   const p=view.players[0], place=p.place;
   if (view.phase==='finished') {
     const winner=view.players[view.winners[0]];
-    return ['Torneo concluso',winner.seat===0?'Hai vinto il torneo':winner.name+' vince il torneo',winner.seat===0?'Hai raccolto tutte le 600 fiches.':'Hai chiuso al '+place+'° posto. '+winner.name+' ha raccolto tutte le 600 fiches.'];
+    return ['Torneo concluso',winner.seat===0?'Hai vinto il torneo':'Hai perso il torneo · '+place+'° posto',winner.seat===0?'Hai raccolto tutte le 600 fiches.':winner.name+' ha raccolto tutte le 600 fiches.'];
   }
   if(view.phase==='pay') {
     const next=view.pots[view.payments.length];
@@ -109,7 +124,7 @@ function panel() {
     const hand=view.showdown && focus?.best && !next.refund?' '+focus.name+' · '+focus.best.name+'. Tocca un posto per le sue cinque carte.':'';
     return [view.showdown?'Showdown':'Mano conclusa',next.refund?'Restituisci la quota':'Assegna il piatto',potName(next,view.payments.length)+' da '+fiches(next.amount)+'. '+explanation+hand];
   }
-  if(view.phase==='result') return ['Mano conclusa',place>1?'Hai chiuso al '+place+'° posto':'Piatti assegnati', place>1?'Puoi seguire il tavolo fino al vincitore o iniziare un nuovo torneo.':'Tocca il mazzo per distribuire la mano successiva.'];
+  if(view.phase==='result') return ['Mano conclusa',place>1?'Sei fuori dal torneo · '+place+'° posto':'Mano conclusa', place>1?'Puoi seguire il tavolo fino al vincitore o iniziare un nuovo torneo.':'Tocca il mazzo per distribuire la mano successiva.'];
   if(view.turn===0) return [streets[view.street],'A te la parola',view.legal.check?'Puoi bussare per restare in gioco, puntare se disponibile o passare.':'Per restare in gioco servono '+fiches(view.legal.callAmount)+'. Puoi vedere, rilanciare se disponibile o passare.'];
   const next=view.players[view.turn];
   return [streets[view.street],next.name+' ha la parola',place>1?'Sei al '+place+'° posto. Puoi seguire il torneo o cominciarne un altro.':'La decisione spetta a '+next.name+'. Tieni premuto sul tavolo per accelerare.'];
@@ -124,6 +139,22 @@ function render() {
   const [phase,heading,status]=panel();
   const announceDetails = view.phase==='pay' || (view.phase==='play' && view.turn===0);
   const announcement = announceDetails ? heading+'. '+status : view.phase==='play' ? '' : heading;
+  const returnToYou = refund => view.payments.filter(p => Boolean(p.refund)===refund)
+    .flatMap(p=>p.awards).filter(a=>a.seat===0).reduce((sum,a)=>sum+a.amount,0);
+  const resultLine = 'Dai piatti '+fiches(returnToYou(false))+' · Resto '+fiches(returnToYou(true))+' · Stack '+fiches(human.balance)+'.';
+  let myMove;
+  if (draft && !legal.raise && legal.call) {
+    myMove = 'Chiami all-in con le tue ultime '+fiches(legal.callAmount)+'. Clicca Conferma all-in oppure annulla.';
+  } else if (draft && draft < legal.minRaiseTo) {
+    myMove = 'Hai preparato '+fiches(draft)+'. Per rilanciare aggiungi almeno '+fiches(legal.minRaiseTo-draft)+' o annulla.';
+  } else if (draft) {
+    myMove = 'Clicca il piatto per '+(view.currentBet?'rilanciare':'puntare')+' a '+fiches(draft)+' in totale, oppure annulla.';
+  } else {
+    myMove = legal.check ? 'Clicca Parola per continuare senza aggiungere fiches.' : 'Vedi '+fiches(legal.callAmount)+(legal.callAmount===human.balance?' (all-in)':'')+' oppure lascia la mano.';
+  }
+  showCall(view.phase==='finished'?'final':view.phase==='result'?'round':view.turn===0?'act':'wait',
+    view.phase==='play' && view.turn===0?'Tocca a te · '+streets[view.street]:heading,
+    view.phase==='result'?resultLine+' '+status:view.phase==='play' && view.turn===0?myMove:status);
   txt('#turn-announcement',announcement);
   txt('#outcome',view.phase==='play'?'':heading);txt('#phase',phase);txt('#heading',heading);txt('#status',status);
   txt('#balance',fiches(human.balance));txt('#street-label',streets[view.street]);
@@ -139,6 +170,7 @@ function render() {
     const el=$('#'+action);el.hidden=!legal[action];el.disabled=locked||(action==='raise'&&amount<legal.minRaiseTo);
   }
   const nextPot=view.pots[view.payments.length];
+  txt('#restart', human.place>1 && view.phase!=='finished' ? 'Nuovo torneo' : '↻');
   txt('#next',view.phase==='pay'?(nextPot?.refund?'Restituisci ':'Assegna ')+(nextPot?.amount||0):'Distribuisci');
   $('#watch').hidden=!(human.place>1 && view.phase!=='finished');txt('#watch',watching?'Ferma il seguito':'Segui il torneo');
   if(view.phase==='finished') { $('#next').hidden=false;$('#next').disabled=locked;txt('#next','Nuovo torneo'); }

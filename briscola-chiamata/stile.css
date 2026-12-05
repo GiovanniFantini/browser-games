@@ -214,3 +214,21 @@ body { background:radial-gradient(ellipse at 38% 0%,#263d36,transparent 58%),#10
   .hand-caption { right:3%; bottom:-40px; max-width:35%; }
   .turn-cue { top:7%; left:10px; }
 }
+
+#stage[data-turn="0"] .turn-cue { border-left:3px solid #e7c77f; padding:.35em .55em; background:#203d33; border-radius:.3em; }
+#stage[data-phase="finished"] .center-title, #stage[data-phase="finished"] #panel-title { color:#ffdf97; text-shadow:0 2px 6px #17251c; }
+#stage[data-turn="0"] .sample:hover, #stage[data-turn="0"] .suit:hover { outline:2px solid #e5bf74; }
+
+#stage[data-phase="finished"] .center-title { font-size:clamp(20px,3vw,44px); }
+#stage:is([data-phase="finished"],[data-phase="result"]) #center:has(.center-title) {
+  max-width: 100%; padding: .55rem 1rem; border: 3px double #c5a963; border-radius: .5rem;
+  background: linear-gradient(145deg,#334b38,#15291f); box-shadow: 0 .4rem 1.2rem #14201866;
+}
+#stage:is([data-phase="finished"],[data-phase="result"]) #actions .new-deal {
+  border: 1px solid #e8d09a; background: #e8d5a5; color: #2e3329; padding: .45em 1em;
+}
+
+#stage:is([data-phase="finished"],[data-phase="result"]) .turn-cue {
+  position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); padding:0;
+}
+#stage:is([data-phase="finished"],[data-phase="result"]) #hand { visibility:hidden; }

@@ -71,6 +71,13 @@ function highlights(seat) {
   if(!hand || !isWinner(seat)) return new Set();
   const [category,first,second] = hand.score;
   const ranks = category===2 || category===6 ? [first,second] : [first];
+  for (const pot of view.result.pots.filter(p => p.winners.includes(seat))) {
+    for (const rival of view.result.hands.filter(h => pot.eligible.includes(h.seat) && h.seat !== seat && h.score[0] === category)) {
+      const decisive = hand.score.findIndex((value, i) => value !== rival.score[i]);
+      if (decisive > 0) ranks.push(hand.score[decisive]);
+      else if (decisive === -1) ranks.push(...hand.score.slice(1));
+    }
+  }
   return new Set(hand.cards.filter(card => [4,5,8].includes(category) || ranks.includes(card%13+2)));
 }
 function renderSeat(seat) {
@@ -133,19 +140,73 @@ function renderHand() {
     card.classList.toggle('selected',chosen.has(id));card.setAttribute('aria-pressed',String(chosen.has(id)));
     card.disabled=!view.legal.draw;
   }
-  set('#exchange-label',chosen.size?'Cambia '+chosen.size+(chosen.size===1?' carta':' carte'):'Mano servita');
+  set('#exchange-label',chosen.size?'Cambia '+chosen.size+(chosen.size===1?' carta':' carte'):'Tieni tutte e cinque');
+  $('#exchange').setAttribute('aria-label',$('#exchange-label').textContent);
   set('#exchange-note',chosen.size?'Consegna insieme':'Zero carte selezionate');
 }
+document.querySelector('.call-replay').addEventListener('click', () => document.getElementById('deck').click());
+function showCall(kind, title, detail) {
+  const panel = document.querySelector('.table-call');
+  const final = kind === 'final';
+  const arena = document.querySelector('#arena');
+  if (final && panel.parentElement !== arena) arena.append(panel);
+  if (!final && panel.parentElement === arena) document.querySelector('.mast').after(panel);
+  panel.querySelector('.call-replay').hidden = !final;
+  panel.hidden = false;
+  panel.dataset.kind = kind;
+  for (const [selector, value] of [['.call-title', title], ['.call-detail', detail]]) {
+    const field = panel.querySelector(selector);
+    if (field.textContent !== value) field.textContent = value;
+  }
+}
+function updateDecision() {
+  const {phase,turn,legal,result,players} = view;
+  let reason = '';
+  if (result) {
+    const main = result.pots[0];
+    const names = main.winners.map(seat => seat === 0 ? 'Tu' : players[seat].name).join(' e ');
+    if (result.showdown) {
+      const hand = result.hands.find(h => h.seat === main.winners[0]);
+      reason = (main.winners.length>1?'Piatto principale diviso':'Piatto principale')+' · '+names+' · '+hand.name+'.';
+    } else reason = 'Tutti gli altri hanno lasciato. '+(main.winners[0]===0?'Incassi tu':names+' incassa il piatto')+'.';
+  }
+  if (phase === 'finished') {
+    const place = view.standings[0].place;
+    const shared = view.standings.filter(row => row.place === place).length > 1;
+    showCall('final',place === 1 ? (shared ? 'Primo posto condiviso' : 'Hai vinto la sessione') : 'Hai perso la sessione · '+place+'° posto',
+      players[0].balance+' fiches'+(shared?' · A pari merito':'')+'. '+reason);
+  } else if (result) {
+    const won = result.awards[0];
+    showCall('round',won?'Incassi '+won+' fiches':'Il piatto va agli avversari',
+      reason+' Clicca Prossima mano.');
+  } else if (turn !== 0) showCall('wait','Gioca '+players[turn].name,'Attendi la sua scelta.');
+  else if (phase === 'draw') showCall('act','Tocca a te · Cambio','Clicca le carte da cambiare, poi conferma. Puoi tenerle tutte.');
+  else {
+    const callTotal = players[0].roundBet + legal.callAmount;
+    const hint = draft && legal.call && draft === callTotal ? 'Clicca il piatto per vedere con '+legal.callAmount+' fiches.'
+      : draft && legal.bet && draft >= legal.minBet ? 'Clicca il piatto per confermare il totale di '+draft+' fiches.'
+      : draft ? (legal.bet?'Per '+(view.currentBet?'rilanciare':'puntare')+' servono almeno '+legal.minBet+' fiches in totale.':'Clicca Vedi '+legal.callAmount+' per coprire la chiamata.')
+      : legal.call ? 'Vedi con '+legal.callAmount+' fiches'+(legal.bet?', rilancia o':' o')+' lascia la mano.'
+      : 'Clicca Parola o prepara una puntata con le fiches.';
+    showCall('act','Tocca a te · Puntata',hint);
+  }
+}
 function wallet(){
+  updateDecision();
   const {legal,players} = view, bet = legal.bet, canPay = legal.call || bet;
   const base = players[0].roundBet;
   $('#wallet').inert = !!retry;
   $('#wallet').hidden = !canPay;
   const isCall = legal.call && draft===base+legal.callAmount;
-  set('#bet-label',isCall ? 'Chiama '+legal.callAmount : draft ? 'Punta '+draft+(bet && draft<legal.minBet && draft!==legal.maxBet?' · Min '+legal.minBet:'') : '');
-  const potAction = draft ? 'Conferma la puntata di '+draft : legal.call ? 'Chiama '+legal.callAmount : legal.check ? 'Bussa' : '';
+  const availableBet = bet && draft>=legal.minBet;
+  let potAction = legal.check ? 'Parola' : legal.call ? 'Vedi '+legal.callAmount : '';
+  if (draft && !isCall) {
+    potAction = availableBet ? (view.currentBet?'Rilancia a ':'Punta ')+draft :
+      bet ? 'Minimo '+legal.minBet+' · Preparati '+draft : 'Per vedere servono '+legal.callAmount;
+  }
+  set('#bet-label',draft ? potAction : '');
   $('#pot-zone').setAttribute('aria-label',['Piatto '+view.pot,potAction].filter(Boolean).join('. '));
-  $('#pot-zone').title = draft ? 'Conferma la puntata preparata' : 'Piatto';
+  $('#pot-zone').title = potAction || 'Piatto';
   set('#balance',players[0].balance+' fiches');
   set('#draft',draft);
   set('#bounds',canPay ? (bet?'Min '+legal.minBet+' · ':'')+'Max '+legal.maxBet+' · Totale '+draft : 'Impegno nel giro '+base);
@@ -153,7 +214,7 @@ function wallet(){
   $('#stack').disabled=!canPay;
   $('#tray').disabled=!canPay;
   $('#less').disabled=$('#clear').disabled=!draft;
-  $('#call').hidden=!legal.call;set('#call','Chiama '+(legal.callAmount ?? legal.toCall));
+  $('#call').hidden=!legal.call;set('#call','Vedi '+(legal.callAmount ?? legal.toCall));
   $('#felt').hidden=view.phase==='draw'||!!view.result;$('#felt').disabled=!legal.check;
   $('#exchange-group').hidden=view.phase!=='draw';$('#exchange').disabled=!legal.draw;
   $('#fold-hand').disabled=$('#muck').disabled=!legal.fold;

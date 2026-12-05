@@ -352,3 +352,9 @@ canvas[data-reordering] ~ :is(.meld-check, .opening-zone, .hand-hint, .turn-hint
 #lobby input { accent-color: #e2bd73; }
 #lobby small { display: block; margin-left: 1.7rem; color: #d3e2d9; }
 #lobby button { border: 1px solid #bc9964; border-radius: .3rem; padding: .55rem .85rem; background: #f0d7a2; color: #271f15; cursor: pointer; font: inherit; }
+
+.rack[data-active], .turn-hint:not([hidden]) { background:#173c38; color:#fff4cf; border:1px solid #d6b378; border-radius:.35em; padding:.28em .65em; }
+#annulla-scelta { border:1px solid #977545; border-radius:.4em; background:#f5e9d1; color:#3e3022; padding:.4em .8em; cursor:pointer; }
+.scorecard h2 { color:#ffe3a2; border-bottom:2px solid #b09152; padding-bottom:.25em; }
+
+.rack-tools { justify-self:end; display:flex; flex-wrap:wrap; align-items:center; justify-content:flex-end; gap:.45rem; }

@@ -11,6 +11,10 @@
   <div class="brand"><span class="monogram" aria-hidden="true">♠</span><div><h1>Blackjack</h1></div></div>
   <nav aria-label="Sala"><a id="exit" href="../index.html">← Raccolta</a><button id="notebook" aria-haspopup="dialog">Taccuino</button><button id="help">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuova partita" aria-label="Nuova partita">↻</button></nav>
 </header>
+  <section class="table-call" aria-label="Situazione al tavolo" aria-live="polite" aria-atomic="true" hidden>
+    <strong class="call-title"></strong><span class="call-detail"></span>
+    <button class="call-replay" type="button" hidden>Rivincita</button>
+  </section>
 <div class="layout">
   <section id="arena" aria-label="Tavolo di Blackjack">
     <canvas id="scene" aria-hidden="true"></canvas>

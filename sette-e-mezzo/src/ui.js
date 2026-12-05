@@ -83,7 +83,27 @@ function renderSeat(seat) {
   info.classList.toggle('special',!!player.royal || player.wildHalf>0);
   el.replaceChildren(title,meta,fan,info);
 }
+document.querySelector('.call-replay').addEventListener('click', () => document.getElementById('next').click());
+function showCall(kind, title, detail) {
+  const panel = document.querySelector('.table-call');
+  const final = kind === 'final';
+  const arena = document.querySelector('#arena');
+  if (final && panel.parentElement !== arena) arena.append(panel);
+  if (!final && panel.parentElement === arena) document.querySelector('.mast').after(panel);
+  panel.querySelector('.call-replay').hidden = !final;
+  panel.hidden = false;
+  panel.dataset.kind = kind;
+  for (const [selector, value] of [['.call-title', title], ['.call-detail', detail]]) {
+    const field = panel.querySelector(selector);
+    if (field.textContent !== value) field.textContent = value;
+  }
+}
 function updateWallet() {
+  if (view.legal.bet) {
+    $('#felt').disabled = !!retry || draft < view.legal.minBet;
+    set('#felt-label',draft?'Conferma '+draft:'Prepara la posta');
+    showCall('act','Tocca a te · Puntata',draft?'Clicca Conferma '+draft+' sul panno.':'Scegli un gettone per preparare la posta.');
+  }
   const {legal} = view;
   set('#draft',draft);
   set('#bounds',legal.bet ? 'Min '+legal.minBet+' · Max '+legal.maxBet+' · Totale '+draft : 'Posta del giro '+view.players[0].bet);
@@ -91,7 +111,8 @@ function updateWallet() {
   $('#wallet').hidden = !legal.bet;
   $('#wallet').inert = !!retry;
   for (const chip of document.querySelectorAll('[data-denom]'))chip.disabled = !legal.bet || draft+Number(chip.dataset.denom)>legal.maxBet;
-  $('#stack').disabled = $('#tray').disabled = !legal.bet;
+  $('#stack').disabled = !legal.bet;
+  $('#tray').disabled = !legal.bet || !!retry || draft < legal.minBet;
   $('#less').disabled = $('#clear').disabled = !legal.bet || !draft;
 }
 function payments() {
@@ -111,6 +132,21 @@ function humanHint(){
   if(view.phase==='play')return 'Chiedi carta dal mazzo oppure scegli Sto sul panno.';
   return '';
 }
+function personalResult(player, banker) {
+  const outcome = player.outcome;
+  if (!outcome) return '';
+  const amount = Math.abs(outcome.delta);
+  const sum = outcome.delta > 0 ? 'Guadagni ' : 'Perdi ';
+  const cost = sum+amount+(amount === 1 ? ' gettone.' : ' gettoni.');
+  if (outcome.reason === 'bust') return 'Hai sballato con '+half(player.half)+'. '+cost;
+  const scores = 'Tu '+half(player.half)+', banco '+half(banker.half)+'. ';
+  return scores+reasonText[outcome.reason]+'. '+cost;
+}
+function paymentButton() {
+  const seat = view.players.findIndex(p => p.bet > 0 && !p.outcome);
+  return seat === 0 ? 'Regola la tua posta' : seat > 0 ? 'Regola la posta di '+view.players[seat].name : 'Regola la posta';
+}
+
 function render() {
   const { phase,bank,turn,round,legal }=view;
   document.body.dataset.phase=phase;
@@ -129,6 +165,21 @@ function render() {
   else if(terminal){const p=view.players[0]; message=(p.outcome?reasonText[p.outcome.reason]+', '+signed(p.outcome.delta)+' gettoni. ':'')+'Il tuo saldo è '+p.balance+' gettoni.';if(phase==='finished')message+=' Variazione della sessione '+signed(p.balance-40)+'.';}
   const latest = view.payments.at(-1);
   const payment = latest && (paying || terminal) ? ' · '+view.players[latest.seat].name+' '+signed(latest.delta)+' gettoni' : '';
+  const you = view.players[0];
+  const net = you.balance-40;
+  const personal = personalResult(you,view.players[bank]);
+  if (phase==='finished') {
+    const reason = round>=8?'Otto giri conclusi.':you.balance<1?'Posta minima esaurita.':'Il banco non può coprire la posta.';
+    showCall('final',net===0?'Sessione in pari':net>0?'Hai guadagnato '+net+' gettoni':'Hai perso '+(-net)+' gettoni',reason+' Saldo finale '+you.balance+' gettoni.');
+  } else if (paying) {
+    showCall('act',paymentButton(),personal || 'Il banco ha scoperto le carte. Clicca per confrontare i totali e regolare la posta.');
+  } else if (terminal) {
+    showCall('round','Giro '+round+' concluso',personal+' Saldo '+you.balance+' · Clicca Giro successivo.');
+  } else if (turn===0 && phase==='play') {
+    showCall('act','Tocca a te · Hai '+half(you.half),'Clicca Carta per pescare oppure Sto per fermarti.');
+  } else if (!legal.bet) {
+    showCall('wait',heading,personal || (you.half===15?'Hai 7½. Stai automaticamente.':'Attendi la giocata.'));
+  }
   set('#phase',heading+payment);
   set('#heading',heading); set('#status',message);
   $('#demo-button').hidden=!(turn===0 && phase==='play');
@@ -137,7 +188,7 @@ function render() {
   $('#felt').hidden=terminal||paying;$('#felt').disabled=!(legal.stand||legal.bet)||!!retry;
   set('#felt-label',phase==='bet'?'Deposa la posta':legal.stand?'Sto sul panno':'Il panno');
   $('#next').hidden=!(terminal||paying); $('#next').disabled=!legal.next&&phase!=='finished'||!!retry;
-  set('#next',paying?'Regola una posta':phase==='finished'?'Nuova sessione':'Giro successivo');
+  set('#next',paying?paymentButton():phase==='finished'?'Nuova sessione':'Giro successivo');
   updateWallet();payments();
   $('#retry').hidden=!retry;
   $('#restart').disabled=Boolean(retry);

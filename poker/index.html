@@ -20,6 +20,10 @@
         <button id="restart" title="Nuova sessione" aria-label="Nuova sessione">↻</button>
       </nav>
     </header>
+  <section class="table-call" aria-label="Situazione al tavolo" aria-live="polite" aria-atomic="true" hidden>
+    <strong class="call-title"></strong><span class="call-detail"></span>
+    <button class="call-replay" type="button" hidden>Nuova sessione</button>
+  </section>
     <div class="layout">
       <section id="arena" aria-label="Tavolo a quattro posti">
         <canvas id="scene" aria-hidden="true"></canvas>
@@ -33,7 +37,7 @@
             <span class="pot-stack" aria-hidden="true"><i></i><i></i><i></i></span>
             <span><small>Piatto</small><strong id="pot">0</strong><span id="bet-label"></span></span>
           </button>
-          <button id="felt" disabled title="Bussa sul panno per dare la parola">Bussa sul panno</button>
+          <button id="felt" disabled title="Bussa sul panno per dare la parola">Parola</button>
         </div>
         <div id="exchange-group" hidden>
           <button id="exchange" aria-label="Consegna insieme le carte selezionate"><span class="exchange-icon" aria-hidden="true">⇄</span><span id="exchange-label">Mano servita</span></button>

@@ -12,11 +12,19 @@
     <div class="scene"><img src="assets/bar.png" alt="Tavolo verde in noce, bancone al tramonto e due cabinati accesi." draggable="false">
     <div id="playfield">
       <canvas id="table" aria-label="Tavolo del Solitario con sette colonne, quattro basi, tallone e scarto. Clicca sul tallone per pescare o, quando è vuoto, sulla freccia per ripassare lo scarto. Trascina carte in ordine decrescente a colori alterni sulle colonne, partendo dal re se la colonna è vuota. Costruisci ogni base con una carta alla volta, dall’asso al re dello stesso seme. Puoi anche cliccare su una carta. Se resta sollevata, clicca sulla destinazione che preferisci o di nuovo sulla carta per riappoggiarla. Per ricominciare porta il mazzo di riserva sul panno e cliccalo per tagliarlo."></canvas>
+      <button id="stock-label" type="button" hidden></button>
       <p id="table-status" role="status" hidden></p>
-      <div id="game-guidance" role="status" hidden>
+      <div id="game-guidance" hidden>
+        <div role="status" aria-atomic="true">
         <p id="game-victory"></p>
         <p id="game-stall"></p>
         <p id="game-instruction"></p>
+        </div>
+        <div class="game-actions">
+          <button type="button" id="new-deal" hidden>Nuova distribuzione</button>
+          <button type="button" id="confirm-deal" hidden>Distribuisci</button>
+          <button type="button" id="keep-deal" hidden>Annulla</button>
+        </div>
       </div>
     </div>
     <button id="bar-audio" type="button" aria-label="Silenzia audio" aria-pressed="false" title="Silenzia audio"></button>
@@ -30,7 +38,7 @@
           <li>Trascina una carta scoperta o una sequenza su una carta di valore superiore di uno e di colore opposto. In una colonna vuota puoi mettere un re, anche con una sequenza.</li>
           <li>Metti un asso in ogni base libera e aggiungi le carte dello stesso seme in ordine crescente. Completa le quattro basi per vincere.</li>
           <li>Se preferisci, clicca sulla carta. Se resta sollevata, clicca sulla destinazione o sulla carta stessa per riappoggiarla.</li>
-          <li>Per una nuova partita, clicca sul mazzo di riserva vicino alla macchina del caffè. Cliccalo di nuovo sul panno per tagliarlo, oppure trascinalo sul ripiano per annullare.</li>
+          <li>Per una nuova partita, clicca sul mazzo di riserva vicino alla macchina del caffè. Cliccalo di nuovo sul panno per tagliarlo, oppure clicca «Annulla» per mantenere la partita.</li>
         </ul>
       </div>
     </details>

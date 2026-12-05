@@ -15,6 +15,10 @@
       <div class="brand"><div class="brand-seal" aria-hidden="true">7½</div><div><small>Il tavolo dell’osteria</small><h1>Sette e mezzo</h1></div></div>
       <nav aria-label="Oggetti del tavolo"><button id="record" aria-haspopup="dialog">Registro</button><button id="book">Regole</button><button id="audio" aria-pressed="false">Suono</button><button id="restart" title="Nuova partita" aria-label="Nuova partita">↻</button></nav>
     </header>
+  <section class="table-call" aria-label="Situazione al tavolo" aria-live="polite" aria-atomic="true" hidden>
+    <strong class="call-title"></strong><span class="call-detail"></span>
+    <button class="call-replay" type="button" hidden>Nuova sessione</button>
+  </section>
     <div class="layout">
       <section id="arena" aria-label="Il banco e i tre avventori">
         <canvas id="scene" aria-hidden="true"></canvas>

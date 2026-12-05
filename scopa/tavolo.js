@@ -491,7 +491,12 @@
       for (const [posto, label] of Object.entries(pileLabels)) {
         const count = visibleScope[posto].length;
         const title = posto === 'player' ? 'Prese tue' : 'Prese avversario';
-        label.textContent = title + (count ? ` · ${count} ${count === 1 ? 'scopa' : 'scope'}` : '');
+        const last = apertura.ultimaGiocata;
+        const took = last?.posto === posto && last.presa?.length && (!raccoltaInCorso || raccoltaInCorso.landed);
+        label.toggleAttribute('data-presa', Boolean(took));
+        label.toggleAttribute('data-scopa', Boolean(took && last.scopa));
+        const esitoPresa = took ? (last.scopa ? 'Scopa! ' : '') + (posto === 'player' ? 'Hai preso' : 'Prende l’avversario') : title;
+        label.textContent = esitoPresa + (count ? ` · ${count} ${count === 1 ? 'scopa' : 'scope'}` : '');
       }
       description.textContent = `Al centro: ${centro.map(card => card.label).join(', ') || 'nessuna carta'}. ` +
         `Nella tua mano: ${mani.player.map(card => card.label).join(', ') || 'nessuna carta'}. ${dorsi} davanti all’avversario. ${prese}${totaleScope}`;
@@ -507,18 +512,23 @@
 
   function mostraConteggio() {
     const esito = apertura?.conteggio;
+    const finale = table.querySelector('.finale-scopa');
+    finale.hidden = !esito || vincitore === null;
     conteggio.hidden = !esito;
     if (!esito) conteggio.open = false;
     esitoPartita.hidden = !esito;
     mazzoSuccessivo.hidden = !esito || vincitore !== null;
+    deckLabel.textContent = !mazzoSuccessivo.hidden
+      ? (totali.player === totali.opponent && totali.player >= traguardoScopa ? 'Distribuisci lo spareggio' : 'Distribuisci') : 'Mazzo';
     if (!mazzoSuccessivo.hidden) deckLabel.hidden = false;
     if (!esito) return;
 
-    esitoPartita.textContent = vincitore === 'player' ? 'Vinci la partita.'
-      : vincitore === 'opponent' ? 'L’avversario vince la partita.'
+    esitoPartita.textContent = vincitore === 'player' ? 'Hai vinto la partita · '+totali.player+' a '+totali.opponent
+      : vincitore === 'opponent' ? 'Hai perso la partita · '+totali.player+' a '+totali.opponent
         : totali.player === totali.opponent && totali.player >= traguardoScopa
-          ? 'Parità al traguardo. Clicca il mazzo per giocare lo spareggio.'
+          ? totali.player+' pari · Clicca il mazzo per lo spareggio.'
           : 'Clicca il mazzo per la prossima smazzata.';
+    if (!finale.hidden) finale.querySelector('strong').textContent = esitoPartita.textContent;
     const { player, opponent, punti, totale } = esito;
     const assegnazione = { player: '1 punto a te', opponent: '1 punto all’avversario' };
     const valori = {
@@ -664,7 +674,8 @@
     dettaglio.hidden = dealStatus.hidden && playStatus.hidden;
     turnoSulPanno.hidden = playStatus.hidden || !apertura?.turno || !!apertura.conteggio || !!mossaAvversario || !!raccoltaInCorso;
     turnoSulPanno.textContent = scelta ? 'Scegli le carte da prendere'
-      : apertura?.turno === 'player' ? 'Tocca a te' : 'Gioca l’avversario';
+      : apertura?.turno === 'player' ? 'Tocca a te · Scegli una carta' : 'Gioca l’avversario';
+    document.querySelector('#annulla-presa').hidden = !scelta || turnoSulPanno.hidden;
     if (playStatus.hidden) return;
     if (mossaAvversario && !mossaAvversario.scoperta) {
       playStatus.textContent = 'L’avversario gioca una carta.';
@@ -672,9 +683,11 @@
     }
     if (scelta) {
       const { carta, bersagli } = scelta;
+      const somma = [...bersagli].reduce((totale, carta) => totale + carta.value, 0);
+      turnoSulPanno.textContent = somma ? 'Scelto '+somma+' · Aggiungi '+(carta.value-somma) : 'Forma '+carta.value+' con le carte bordate';
       const selezione = [...bersagli].map(card => card.label).join(', ');
       playStatus.textContent = `${carta.label}. ${selezione ? 'Scelte: ' + selezione + '. ' : ''}Clicca le carte con il bordo dorato. ` +
-        'Clicca le carte azzurre per toglierle. Clic destro o Esc annulla.';
+        'Clicca una carta scelta per toglierla o usa Annulla scelta.';
       return;
     }
     const { turno, ultimaGiocata } = apertura;
@@ -828,6 +841,7 @@
     return revisione === undefined ? event.detail === 0 : revisione === revisioneVista;
   }
 
+  table.querySelector('.finale-scopa button').addEventListener('click', () => rivincita.click());
   rivincita.addEventListener('click', event => {
     event.preventDefault();
     if (!comandoCorrente(event) || !renderer || vincitore === null) return;
@@ -1015,6 +1029,7 @@
       if (gesto?.pointerId === event.pointerId) annullaGesto();
     });
   }
+  document.querySelector('#annulla-presa').addEventListener('click', annullaScelta);
   function annullaScelta() {
     annullaGesto();
     if (!scelta) return;
@@ -1038,6 +1053,8 @@
     status.textContent = message;
     status.hidden = false;
     turnoSulPanno.hidden = true;
+    document.querySelector('#annulla-presa').hidden = true;
+    table.querySelector('.finale-scopa').hidden = true;
     dettaglio.hidden = true;
     dealStatus.hidden = true;
     playStatus.hidden = true;

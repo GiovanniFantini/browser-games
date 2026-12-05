@@ -171,6 +171,24 @@ function renderBuyers(){
   }));
 }
 function humanTurn(){return view.phase==='auction' && view.turn===0;}
+document.querySelector('.call-replay').addEventListener('click', () => {
+  if (view.phase === 'finished' && !pendingWrite) showSetup();
+});
+function showCall(kind, title, detail) {
+  const panel = document.querySelector('.table-call');
+  const final = kind === 'final';
+  const arena = document.querySelector('#arena');
+  if (final && panel.parentElement !== arena) arena.append(panel);
+  if (!final && panel.parentElement === arena) document.querySelector('.mast').after(panel);
+  panel.querySelector('.call-replay').hidden = !final;
+  panel.querySelector('.final-ranking').hidden = !final;
+  panel.hidden = false;
+  panel.dataset.kind = kind;
+  for (const [selector, value] of [['.call-title', title], ['.call-detail', detail]]) {
+    const field = panel.querySelector(selector);
+    if (field.textContent !== value) field.textContent = value;
+  }
+}
 function updateWallet(){
   const max=view.players[0].balance, min=view.minBid, enabled=humanTurn();
   setText('#draft',prepared);
@@ -184,6 +202,8 @@ function updateWallet(){
   place.hidden = !enabled;
   place.disabled = prepared < min;
   place.textContent = place.disabled ? 'Offerta minima ' + min : 'Offri ' + prepared;
+  if (enabled) showCall('act','Tocca a te · Lotto '+view.lotNumber,
+    max<min?'Il minimo supera il tuo saldo. Clicca Passa questo lotto.':prepared>=min?'Clicca Offri '+prepared+' per le tre figure, o modifica la cifra.':'Prepara almeno '+min+' gettoni oppure passa questo lotto.');
   $('.purse').hidden = !enabled;
 
 }
@@ -226,11 +246,34 @@ function renderLot(){
   }
   $('#lot').classList.toggle('awarding',phase==='award');
   $('#draw').hidden=!['elimination','prizes','finished'].includes(phase);
-  $('#draw').textContent=phase==='finished'?'Nuova fiera':phase==='prizes'?'Scopri il premio':'Volta la carta';
+  $('#draw').textContent=phase==='finished'?'Nuova fiera':phase==='prizes'?'Scopri il premio':(eliminated.length===36?'Volta l’ultima carta':'Volta la carta · '+(37-eliminated.length)+' rimaste');
 }
 function render(){
   const info=phaseInfo();
   ['#phase','#counter','#heading','#offer-sign','#status'].forEach((selector,i)=>setText(selector,info[i]));
+  if (view.phase==='finished') {
+    const balance=view.players[0].balance;
+    const place=1+view.players.filter(p=>p.balance>balance).length;
+    const shared=view.players.filter(p=>p.balance===balance).length>1;
+    const prizes=view.prizes.filter(p=>p.owner===0).reduce((sum,p)=>sum+p.amount,0);
+    showCall('final',place===1?(shared?'Primo posto condiviso':'Hai vinto la fiera'):'Fiera conclusa · Hai chiuso al '+place+'° posto'+(shared?' a pari merito':''),
+      'Saldo '+balance+' · Quota e acquisti '+(100+prizes-balance)+' · Premi '+prizes+' gettoni.');
+    const ranked = view.players.toSorted((a,b)=>b.balance-a.balance);
+    const rows = ranked.map(p=>{
+      const rank = 1+ranked.findIndex(other=>other.balance===p.balance);
+      const item = element('li',p===view.players[0]?'own-rank':'');
+      item.append(element('span','',rank+'° '+p.name),element('strong','',p.balance+' g.'));
+      return item;
+    });
+    $('.final-ranking').replaceChildren(...rows);
+  } else if (view.phase==='elimination') {
+    showCall('act','Volta la prossima figura',view.eliminated.length===36?'Ultima eliminazione prima delle buste.':(37-view.eliminated.length)+' eliminazioni prima delle buste.');
+  } else if (view.phase==='prizes') {
+    const number = 1+view.prizes.filter(prize=>prize.card!==null).length;
+    showCall('act','Apri la busta '+number+' di 3','Clicca Scopri il premio. '+info[4]);
+  } else if (!humanTurn()) {
+    showCall('wait',info[2],info[4]);
+  }
   document.body.dataset.phase=view.phase;
   document.body.dataset.turn=view.turn??'';
   const sale=view.phase==='auction'||view.phase==='award';

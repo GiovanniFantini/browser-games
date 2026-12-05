@@ -19,6 +19,11 @@
       <button id="new" title="Prepara una nuova fiera" aria-label="Nuova fiera">↻</button>
     </nav>
   </header>
+  <section class="table-call" aria-label="Situazione al tavolo" aria-live="polite" aria-atomic="true" hidden>
+    <strong class="call-title"></strong><span class="call-detail"></span>
+    <ol class="final-ranking" aria-label="Classifica della fiera" hidden></ol>
+    <button class="call-replay" type="button" hidden>Nuova fiera</button>
+  </section>
   <div class="show">
     <section class="arena" id="arena" aria-labelledby="heading">
       <canvas id="scene" aria-hidden="true"></canvas>
@@ -47,7 +52,7 @@
           <button id="stack" class="stack" aria-label="Prepara l’intero saldo">Tutti</button>
         </div>
         <button id="tray" class="tray" aria-label="Offerta preparata"><span>Offerta</span><b id="draft">0</b></button>
-        <button id="pass" class="pass" aria-label="Passa per questo lotto">Passo</button>
+        <button id="pass" class="pass" aria-label="Passa per questo lotto">Passa questo lotto</button>
       </div>
       <div class="adjust"><button id="minus" title="Togli un gettone">−1</button><button id="clear" title="Svuota l’offerta">Svuota</button></div>
 

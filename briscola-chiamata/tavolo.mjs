@@ -191,12 +191,17 @@ function renderCenter(newCard) {
     } else if (view.phase === 'redeal') {
       title = 'Tutti hanno passato';
       subtitle = 'La mano si ridistribuisce';
+    } else if (view.phase === 'finished') {
+      const [,outcome] = instruction();
+      title = outcome;
+      subtitle = 'Cinque mani concluse · '+signed(view.scores[0])+' punti in classifica';
     } else {
-      title = view.result.won ? 'Contratto mantenuto' : 'Contratto mancato';
-      subtitle = view.result.points + ' punti su ' + view.result.target + ' richiesti';
+      title = view.result.delta[0] > 0 ? 'Hai vinto la mano' : 'Hai perso la mano';
+      subtitle = contractSummary();
     }
     if (mark) center.append(mark);
     center.append(node('p','center-title',title),node('p','center-detail',subtitle));
+    if (view.phase === 'finished') center.append(node('p','center-detail',contractSummary()));
   }
   const figures = plays.map(({seat, card}, index) => {
     const figure = node('figure', 'played' + (card === newCard && !reduced.matches ? ' enter' : ''));
@@ -245,23 +250,34 @@ function renderHand(canAct) {
   byId('hand').replaceChildren(...(hand.length ? hand : [node('p','empty-hand','Hai giocato tutte le carte.')]));
 }
 
+function contractSummary() {
+  const { won, points, target, delta, partner } = view.result;
+  const role = view.caller === 0 ? (partner === null ? 'Solista' : 'Chiamante') : partner === 0 ? 'Socio' : 'Difesa';
+  return (won ? 'Contratto mantenuto' : 'Contratto mancato') + ' · ' + points + ' su ' + target +
+    ' richiesti. ' + role + ' · ' + signed(delta[0]) + ' in classifica.';
+}
+
 function instruction() {
   if (displayTrick) return ['Presa completa', displayTrick.winner === 0 ? 'Prendi tu' : 'Prende ' + names[displayTrick.winner], displayTrick.points + ' punti nella presa.'];
   const mine = view.turn === 0, who = names[view.turn];
   if (view.phase === 'auction') return [
     view.bid?.rank === 2 ? 'Asta ai punti' : 'Asta al rango',
-    mine ? 'La tua offerta' : 'Offre ' + who,
-    mine ? (view.bid?.rank === 2 ? 'Scegli il totale da chiamare, oppure passa.' : 'Scegli una carta campione oppure passa.') : 'È il turno di ' + who + '.',
+    mine ? (view.bid?.rank===2?'Tocca a te · Offri punti o passa':'Tocca a te · Chiama un rango o passa') : 'Offre ' + who,
+    mine ? (view.bid?.rank === 2 ? 'Scegli il totale da chiamare, oppure passa.' : 'Clicca la carta del rango che vuoi chiamare oppure passa.') : 'È il turno di ' + who + '.',
   ];
-  if (view.phase === 'declare') return ['Asta aggiudicata',mine ? 'Scegli la briscola' : 'Dichiara ' + who, mine ? 'Porta sul panno il seme della carta chiamata.' : 'Il chiamante sceglie il seme.'];
-  if (view.phase === 'play') return ['Presa ' + (view.history.length + 1) + ' di 8',mine ? 'Tocca a te' : 'Gioca ' + who, mine ? 'Puoi giocare qualsiasi carta della tua mano.' : 'Tieni premuto il panno per accelerare.'];
+  if (view.phase === 'declare') return ['Asta aggiudicata',mine ? 'Tocca a te · Scegli il seme' : 'Dichiara ' + who, mine ? 'Clicca il seme della carta chiamata.' : 'Il chiamante sceglie il seme.'];
+  if (view.phase === 'play') return ['Presa ' + (view.history.length + 1) + ' di 8',mine ? 'Tocca a te · Clicca una carta' : 'Gioca ' + who, mine ? 'Clicca una carta della tua mano.' : 'Tieni premuto il panno per accelerare.'];
   if (view.phase === 'redeal') return ['Asta chiusa','Nuova distribuzione','I cinque passi lasciano invariata la classifica.'];
   if (view.phase === 'finished') {
     const maximum = Math.max(...view.scores);
     const winners = names.filter((_,seat) => view.scores[seat] === maximum);
-    return ['Quinta mano conclusa','Fine sessione', (winners.length > 1 ? 'Primi a pari merito' : 'Primo posto') + ' · ' + winners.join(', ') + ' (' + signed(maximum) + ').'];
+    const place = 1 + view.scores.filter(score => score > view.scores[0]).length;
+    const shared = view.scores.filter(score => score === view.scores[0]).length > 1;
+    const outcome = place === 1 ? (shared ? 'Hai vinto a pari merito' : 'Hai vinto la sessione')
+      : 'Hai perso · ' + place + '° posto' + (shared ? ' a pari merito' : '');
+    return ['Quinta mano conclusa', outcome, contractSummary() + ' Primo posto a ' + winners.join(' e ') + '.'];
   }
-  return ['Mano conclusa',view.result.won ? 'Contratto riuscito' : 'Contratto fallito','La squadra del chiamante ha raccolto ' + view.result.points + ' punti su 120.'];
+  return ['Mano conclusa','Mano ' + view.handNumber + ' conclusa',contractSummary()];
 }
 
 function pointControls(parent, enabled) {
@@ -276,7 +292,7 @@ function pointControls(parent, enabled) {
   function adjust(by) {
     chosenTarget = Math.min(120, Math.max(minimum, chosenTarget + by));
     bindAction(chip, {type:'bid',rank:2,target:chosenTarget});
-    chip.textContent = chosenTarget + ' pt';
+    chip.textContent = 'Offri ' + chosenTarget;
     chip.setAttribute('aria-label','Offri ' + chosenTarget + ' punti');
     chip.title = chip.getAttribute('aria-label');
     for (const [change, button] of increments) {

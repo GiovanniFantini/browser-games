@@ -6,6 +6,13 @@
   const victory = document.querySelector('#game-victory');
   const stall = document.querySelector('#game-stall');
   const instruction = document.querySelector('#game-instruction');
+  const stockLabel = document.querySelector('#stock-label');
+  const newDealButton = document.querySelector('#new-deal');
+  const confirmButton = document.querySelector('#confirm-deal');
+  const keepButton = document.querySelector('#keep-deal');
+  const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');
+  const completedBases = [0, 1, 2, 3].map(foundation => ({ foundation }));
+  let victoryStart;
   const audioControl = document.querySelector('#bar-audio');
   const audio = createTableAudio();
   const resizeObserver = new ResizeObserver(scheduleRender);
@@ -21,6 +28,7 @@
   let hover = null;
   let lifted = null;
   let pending = null;
+  let rejected = false;
   let transfer = null;
   const { reserve } = TableScene;
   let reserveDeck = reserve?.shelf;
@@ -44,6 +52,8 @@
   }
 
   function applyDeal(next) {
+    rejected = false;
+    victoryStart = undefined;
     Object.assign(initialDeal, next);
     stalled = SolitaireDeal.isStalled(initialDeal);
     TableScene.syncPiles(initialDeal);
@@ -88,7 +98,7 @@
       if (canvas.height !== pixelsHigh) canvas.height = pixelsHigh;
       if (transfer) {
         transfer.start ??= time;
-        transfer.progress = (time - transfer.start) / transfer.duration;
+        transfer.progress = reducedMotion.matches ? 1 : (time - transfer.start) / transfer.duration;
         if (transfer.progress >= 1) {
           landing = transfer.contact;
           transfer = transfer.after ?? null;
@@ -101,7 +111,7 @@
       }
       if (reserveMotion) {
         reserveMotion.start ??= time;
-        reserveMotion.progress = (time - reserveMotion.start) / reserveMotion.duration;
+        reserveMotion.progress = reducedMotion.matches ? 1 : (time - reserveMotion.start) / reserveMotion.duration;
         if (reserveMotion.progress >= 1) {
           landing = reserveMotion.contact;
           finishReserveMotion();
@@ -113,13 +123,17 @@
         from: reserveDeck, to: reserveDeck,
         offset: TableScene.dragOffset(reserveGrip, ...pointerAt(hover)), progress: 0,
       };
+      const celebrate = !transfer && !reserveMotion && reserveDeck === reserve?.shelf && SolitaireDeal.isWon(initialDeal);
+      if (celebrate) victoryStart ??= time;
+      const baseCount = celebrate && !reducedMotion.matches ? Math.min(4, 1 + Math.floor((time - victoryStart) / 140)) : 4;
+      const choices = celebrate ? completedBases.slice(0, baseCount) : pending?.choices ?? lifted?.choices;
       renderer.render(pending?.items ?? lifted?.items, transfer, offset, reserveDeck,
-        reserveMotion ?? holdingReserve, pending?.choices ?? lifted?.choices);
+        reserveMotion ?? holdingReserve, choices);
       updateGuidance();
       // Start the sound only after drawing the contact frame.
       if (landing) audio.contact(landing);
       if (canvas.dataset.webgl !== 'ready') canvas.dataset.webgl = 'ready';
-      if (transfer || reserveMotion) scheduleRender();
+      if (transfer || reserveMotion || (celebrate && baseCount < 4)) scheduleRender();
     });
   }
 
@@ -163,17 +177,28 @@
     if (!reserve) return;
     const won = !transfer && SolitaireDeal.isWon(initialDeal);
     const showStall = stalled && !transfer && !reserveMotion && !reserveGrip && reserveDeck === reserve.shelf;
+    const choosingDeal = reserveDeck === reserve.felt && !reserveMotion && !reserveGrip;
+    const canChooseDeal = !reserveMotion && !reserveGrip && reserveDeck === reserve.shelf;
+    newDealButton.hidden = !(canChooseDeal && (won || showStall));
+    confirmButton.hidden = keepButton.hidden = !choosingDeal;
+    stockLabel.hidden = won || choosingDeal || !!(pending || lifted || transfer || reserveMotion || reserveGrip) ||
+      (!initialDeal.stock.length && !initialDeal.waste.length);
+    const stockText = initialDeal.stock.length ? 'Pesca' : 'Gira gli scarti';
+    if (stockLabel.textContent !== stockText) stockLabel.textContent = stockText;
     let message = '';
     if (reserveMotion?.kind === 'cut') message = 'Taglio del mazzo…';
-    else if (reserveDeck === reserve.felt && !reserveMotion && !reserveGrip) {
-      message = 'Clicca sul mazzo per tagliarlo. Riportalo sul ripiano per annullare.';
-    } else if (reserveGrip && reserveDeck === reserve.felt) {
-      message = 'Riporta il mazzo sul ripiano per annullare.';
-    } else if (reserveGrip || (!won && hover && TableScene.contains(reserve.shelf, ...pointerAt(hover)))) {
-      message = 'Porta il mazzo di riserva sul panno.';
-    } else if (won) {
-      message = 'Porta il mazzo di riserva dal ripiano al panno per ricominciare.';
-    }
+    else if (choosingDeal) message = 'Clicca sul mazzo per tagliarlo oppure scegli Distribuisci.';
+    else if (reserveGrip && reserveDeck === reserve.felt) message = 'Riporta il mazzo sul ripiano per annullare.';
+    else if (reserveGrip) message = 'Porta il mazzo di riserva sul panno.';
+    else if (reserveMotion || lifted || transfer) message = '';
+    else if (won) message = 'Per ricominciare scegli Nuova distribuzione.';
+    else if (pending) message = 'Clicca una destinazione dorata o la carta per riappoggiarla.';
+    else if (showStall) message = initialDeal.waste.length ? 'Puoi ripassare gli scarti o iniziare una nuova distribuzione.' : 'Puoi iniziare una nuova distribuzione.';
+    else if (rejected) message = 'Nessuna destinazione per questa carta. Scegline un’altra.';
+    else if (hover && TableScene.contains(reserve.shelf, ...pointerAt(hover))) message = 'Clicca il mazzo di riserva per ricominciare.';
+    else message = initialDeal.stock.length ? 'Clicca una carta scoperta per spostarla o il tallone per pescare.' :
+      initialDeal.waste.length ? 'Clicca una carta scoperta o gira gli scarti con la freccia.' : 'Clicca una carta scoperta per spostarla.';
+    guidance.dataset.state = won ? 'final' : showStall ? 'stall' : 'play';
     const result = won ? 'Hai vinto! Tutte le 52 carte sono nelle basi.' : '';
     const stallMessage = showStall ? 'Nessun trasferimento disponibile in questa posizione.' : '';
     if (victory.textContent !== result) victory.textContent = result;
@@ -217,6 +242,38 @@
     reserveMotion = null;
   }
 
+  function cutReserve() {
+    const nextDeal = SolitaireDeal.create();
+    saveDeal(nextDeal);
+    reserveMotion = {
+      kind: 'cut', to: reserve.shelf, duration: 690, nextDeal,
+      contact: { count: 52, onPaper: false },
+    };
+  }
+
+  function chooseAction(event) {
+    if (!renderer || committing || heldPointer !== null || reserveMotion || transfer) return;
+    if (event.isTrusted) audio.start();
+    const button = event.currentTarget;
+    committing = true;
+    SolitaireSave.withLock(() => {
+      try {
+        if (!renderer || refreshDeal() || button.hidden || reserveMotion || transfer) return;
+        if (button === stockLabel) useStock();
+        else if (button === confirmButton) cutReserve();
+        else {
+          const destination = button === keepButton ? reserve.shelf : reserve.felt;
+          placeReserve(destination, {x: 0, z: 0, tilt: 0, pivotY: reserveDeck.top, pivotZ: reserveDeck.z});
+        }
+        updateGuidance();
+        scheduleRender();
+      } finally {
+        committing = false;
+      }
+    });
+  }
+  for (const button of [stockLabel, newDealButton, confirmButton, keepButton]) button.addEventListener('click', chooseAction);
+
   function releaseReserve(point) {
     const offset = TableScene.dragOffset(reserveGrip, ...point);
     if (reserveDeck === reserve.shelf) {
@@ -224,12 +281,7 @@
       const clicked = !dragged && TableScene.contains(reserve.shelf, ...point);
       placeReserve(onFelt || clicked ? reserve.felt : reserve.shelf, offset);
     } else if (!dragged && TableScene.contains(reserve.felt, ...point)) {
-      const nextDeal = SolitaireDeal.create();
-      saveDeal(nextDeal);
-      reserveMotion = {
-        kind: 'cut', to: reserve.shelf, duration: 690, nextDeal,
-        contact: { count: 52, onPaper: false },
-      };
+      cutReserve();
     } else {
       const returned = TableScene.contains(reserve.shelf, ...point);
       placeReserve(returned ? reserve.shelf : reserve.felt, offset);
@@ -332,6 +384,7 @@
     } else if (choices.length) {
       pending = { items, offset: origin, choices };
     } else {
+      rejected = true;
       returnCards(items, origin);
     }
   }
@@ -364,6 +417,7 @@
   }
 
   function stop() {
+    rejected = false;
     release();
     hover = null;
     pending = null;
@@ -372,6 +426,7 @@
     reserveMotion = null;
     reserveDeck = reserve?.shelf;
     if (guidance) guidance.hidden = true;
+    stockLabel.hidden = true;
     canvas.style.cursor = '';
     cancelAnimationFrame(frame);
     frame = 0;
@@ -400,7 +455,8 @@
   });
   canvas.addEventListener('pointerdown', event => {
     if (event.isTrusted && event.isPrimary && event.button === 0) audio.start();
-    if (!renderer || transfer || reserveMotion || heldPointer !== null || event.button !== 0 || !event.isPrimary) return;
+    if (!renderer || committing || transfer || reserveMotion || heldPointer !== null || event.button !== 0 || !event.isPrimary) return;
+    rejected = false;
     const point = pointerAt(event);
     const item = pickAt(point);
     if (pending) {
