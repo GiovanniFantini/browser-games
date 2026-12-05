@@ -203,7 +203,7 @@ function updateWallet(){
   place.disabled = prepared < min;
   place.textContent = place.disabled ? 'Offerta minima ' + min : 'Offri ' + prepared;
   if (enabled) showCall('act','Tocca a te · Lotto '+view.lotNumber,
-    max<min?'Il minimo supera il tuo saldo. Clicca Passa questo lotto.':prepared>=min?'Clicca Offri '+prepared+' per le tre figure, o modifica la cifra.':'Prepara almeno '+min+' gettoni oppure passa questo lotto.');
+    max<min?'Il minimo supera il tuo saldo. Clicca Passa questo lotto.':prepared>=min?'Clicca Offri '+prepared+' per le tre figure, o modifica la cifra.':'Prepara almeno '+min+(min===1?' gettone':' gettoni')+' oppure passa questo lotto.');
   $('.purse').hidden = !enabled;
 
 }
@@ -399,7 +399,7 @@ function setPrepared(amount){
 function bid(amount, revision=view.revision){
   if(!humanTurn())return;
   if(amount<view.minBid||amount>view.players[0].balance){
-    notice('Prepara almeno '+view.minBid+' gettoni, entro il saldo di '+view.players[0].balance+'.');return;
+    notice('Prepara almeno '+view.minBid+(view.minBid===1?' gettone':' gettoni')+', entro il saldo di '+view.players[0].balance+'.');return;
   }
   play({type:'bid',seat:0,amount},revision);
 }
