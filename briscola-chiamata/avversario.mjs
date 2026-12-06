@@ -223,7 +223,14 @@ export function choose(view, difficulty = 'media') {
   if (view.phase === 'auction') return bid(view, actions, estimate);
   if (view.phase === 'declare') {
     const hand = view.hand.map(id => cards[id]);
-    return best(actions, action => estimate(hand, action.suit, view.bid.rank));
+    return best(actions, action => estimate(hand, action.suit, action.rank ?? view.bid.rank));
+  }
+  if (view.blind) {
+    // Conserva i carichi e, se il seme è noto al chiamante, anche le briscole.
+    return best(actions, action => {
+      const card = cards[action.card];
+      return -card.points * 3 - card.strength - (card.suit === view.trump ? 12 : 0);
+    });
   }
   if (difficulty === 'facile') return simplePlay(view,actions);
   if (difficulty === 'difficile') return hardPlay(view,actions);

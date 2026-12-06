@@ -3,12 +3,12 @@ import { apply, cards, newSession, suits } from './partita.mjs';
 export const key = 'browser-games.briscola-chiamata';
 export const backupKey = key + '.backup';
 const schema = 'briscola-chiamata';
-const version = 1;
+const version = 2;
 const memoryMessage = 'Memoria locale indisponibile. Le mosse restano in questa scheda fino alla ricarica.';
 const levels = ['facile', 'media', 'difficile'];
-const fresh = (difficulty = 'media') => ({ difficulty, seed: crypto.getRandomValues(new Uint32Array(1))[0], commands: [] });
+const fresh = (difficulty = 'media') => ({ version, difficulty, seed: crypto.getRandomValues(new Uint32Array(1))[0], commands: [] });
 const inRange = (n, min, max) => Number.isInteger(n) && n >= min && n <= max;
-const encode = ({ seed, commands, difficulty }) => JSON.stringify({ schema, version, seed, commands, difficulty });
+const encode = ({ seed, commands, difficulty, version: rules }) => JSON.stringify({ schema, version: rules, seed, commands, difficulty });
 
 async function fingerprint(raw) {
   const buffer = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(raw));
@@ -27,11 +27,13 @@ function command(seat, action) {
     case 'declare':
       if (!suits.includes(action.suit)) return null;
       fields = { type, suit: action.suit };
+      if (inRange(action.rank, 1, 10)) fields.rank = action.rank;
       break;
     case 'play':
       if (typeof action.card !== 'string' || !Object.hasOwn(cards, action.card)) return null;
       fields = { type, card: action.card };
       break;
+    case 'reveal':
     case 'next':
     case 'pass':
       fields = { type };
@@ -48,12 +50,12 @@ function decode(raw) {
   try { data = JSON.parse(raw); } catch { return {}; }
   if (data?.schema !== schema || !Number.isInteger(data.version)) return {};
   if (data.version > version) return { future: true };
-  if (![0, version].includes(data.version) || !inRange(data.seed, 0, 0xffffffff) ||
+  if (![0, 1, version].includes(data.version) || !inRange(data.seed, 0, 0xffffffff) ||
       !Array.isArray(data.commands)) return {};
   const difficulty = data.difficulty === undefined ? 'media' : data.difficulty;
   if (!levels.includes(difficulty)) return {};
-  const log = { seed: data.seed, commands: [], difficulty };
-  let state = newSession(log.seed);
+  const log = { version: Math.max(1, data.version), seed: data.seed, commands: [], difficulty };
+  let state = newSession(log.seed, log.version);
   for (const entry of data.commands) {
     const item = command(entry?.seat, entry?.action);
     if (!item) return {};
@@ -228,7 +230,7 @@ export async function openTable(onChange = () => {}, { lobby = false } = {}) {
         const next = apply(state, seat, item.action);
         if (next === state) return false;
         // Il next finale del motore v1 usa lo stato corrente del generatore come nuovo seed.
-        log = state.phase === 'finished' ? { seed: state.rng, commands: [], difficulty: log.difficulty }
+        log = state.phase === 'finished' ? { version, seed: state.rng, commands: [], difficulty: log.difficulty }
           : { ...log, commands: [...log.commands, item] };
         canonical = encode(log);
         state = next;

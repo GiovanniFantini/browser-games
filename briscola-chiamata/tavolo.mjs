@@ -134,32 +134,34 @@ for (const [seat, name] of names.entries()) {
   const detail = node('span', 'seat-detail');
   const pennant = node('span', 'seat-pennant');
   pennant.hidden = true;
-  place.append(backs, plaque, detail, pennant);
+  const dealer = node('span', 'dealer-chip', 'Mazziere');
+  place.append(backs, plaque, detail, pennant, dealer);
   byId('seats').append(place);
-  seatNodes.push({ place, backs, detail, pennant });
+  seatNodes.push({ place, backs, detail, pennant, dealer });
 }
 
 function renderSeats(newCard) {
-  for (const [seat, { place, backs, detail, pennant }] of seatNodes.entries()) {
+  for (const [seat, { place, backs, detail, pennant, dealer }] of seatNodes.entries()) {
     const count = view.counts[seat];
     place.dataset.count = String(count);
-    place.classList.toggle('active', !displayTrick && !view.result && view.phase !== 'redeal' && seat === view.turn);
+    place.classList.toggle('active', !displayTrick && !view.result && !['redeal','reveal'].includes(view.phase) && seat === view.turn);
     const descriptions = [];
     if (seat !== 0) descriptions.push(count + (count === 1 ? ' carta' : ' carte'));
     if (seat === view.dealer) descriptions.push('mazziere');
     if (seat === view.caller) descriptions.push(view.revealed === seat ? 'solista' : 'chiamante');
     else if (seat === view.revealed) descriptions.push('socio');
     else if (view.phase === 'auction' && view.passed.includes(seat)) descriptions.push('passo');
-    const team = view.revealed !== null && (seat === view.caller || seat === view.revealed);
+    dealer.hidden = seat !== view.dealer;
+    const team = seat === view.caller || seat === view.revealed;
     const leader = (view.phase === 'auction' || view.phase === 'declare') && view.bid?.seat === seat;
     pennant.hidden = !team && !leader;
     pennant.textContent = team ? (view.caller === view.revealed ? 'Solista' : seat === view.caller ? 'Chiamante' : 'Socio')
       : leader ? rankName(view.bid.rank) + ' · ' + view.bid.target : '';
     pennant.classList.toggle('team', team);
-    if (team && newCard === view.calledCard && !reduced.matches) {
+    if (team && newCard && newCard === view.calledCard && !reduced.matches) {
       pennant.animate([{opacity:0},{opacity:1}],{delay:240,duration:160,fill:'backwards'});
     }
-    detail.textContent = descriptions.filter(item => !team || !['solista','socio','chiamante'].includes(item)).join(' · ');
+    detail.textContent = descriptions.filter(item => item !== 'mazziere' && (!team || !['solista','socio','chiamante'].includes(item))).join(' · ');
     place.setAttribute('aria-label', [names[seat], ...descriptions].join(', '));
     if (seat !== 0 && backs.childElementCount !== count) {
       backs.replaceChildren(...Array.from({ length: count }, (_, index) => {
@@ -201,21 +203,44 @@ function renderCenter(newCard) {
     }
     if (mark) center.append(mark);
     center.append(node('p','center-title',title),node('p','center-detail',subtitle));
-    if (view.phase === 'finished') center.append(node('p','center-detail',contractSummary()));
+    if (view.result) {
+      const {partner, won, points, target, delta} = view.result;
+      const team = [names[view.caller], ...(partner === null ? [] : [names[partner]])].join(' e ');
+      const heading = view.phase === 'finished' ? 'Classifica finale' : 'Mano ' + view.handNumber + ' di 5 conclusa';
+      const outcome = (won ? 'Contratto vinto' : 'Vince la difesa') + ' · ' + team + ' · ' + points + ' su ' + target;
+      center.replaceChildren(node('p','center-title',heading), node('p','center-detail',outcome));
+      if (view.phase === 'finished') {
+        const highest = Math.max(...view.scores);
+        center.append(node('p','center-detail','Primo posto · ' + names.filter((_,seat) => view.scores[seat] === highest).join(' e ')));
+      }
+      const ranking = node('table','standings');
+      ranking.setAttribute('aria-label','Classifica dopo ' + view.handNumber + ' mani');
+      const header = ranking.createTHead().insertRow();
+      for (const label of ['Posto','Giocatore','Ruolo','Mano','Totale']) header.append(node('th','',label));
+      const body = ranking.createTBody();
+      for (const seat of standings()) {
+        const row = body.insertRow();
+        if (seat === 0) row.className = 'my-score';
+        const place = 1 + view.scores.filter(score => score > view.scores[seat]).length;
+        const role = seat === view.caller ? (partner === null ? 'Solista' : 'Chiamante') : seat === partner ? 'Socio' : 'Difesa';
+        for (const value of [place + '°',names[seat],role,signed(delta[seat]),signed(view.scores[seat])]) row.insertCell().textContent = value;
+      }
+      center.append(ranking);
+    }
   }
   const figures = plays.map(({seat, card}, index) => {
     const figure = node('figure', 'played' + (card === newCard && !reduced.matches ? ' enter' : ''));
     const [left, top, angle, dx, dy] = pilePositions[seat];
-    figure.dataset.card = card;
-    if (card === view.calledCard) figure.classList.add('called-card');
+    if (card) figure.dataset.card = card;
+    if (card && !view.blind && card === view.calledCard) figure.classList.add('called-card');
     figure.dataset.seatPlay = String(seat);
-    figure.setAttribute('aria-label', (index + 1) + '. ' + names[seat] + ', ' + cards[card].label);
+    figure.setAttribute('aria-label', (index + 1) + '. ' + names[seat] + ', ' + (card ? cards[card].label : 'carta coperta'));
     figure.style.left = left + '%';
     figure.style.top = top + '%';
     figure.style.setProperty('--angle', angle + 'deg');
     figure.style.setProperty('--from-x', dx + 'px');
     figure.style.setProperty('--from-y', dy + 'px');
-    figure.append(asset(card), node('figcaption','', (index + 1) + ' · ' + names[seat]));
+    figure.append(card ? asset(card) : node('span','covered-card'), node('figcaption','', (index + 1) + ' · ' + names[seat]));
     return figure;
   });
   byId('trick').replaceChildren(...figures);
@@ -231,13 +256,23 @@ function renderCenter(newCard) {
     }
   }
   byId('exposure').hidden = !displayTrick;
-  if (displayTrick) byId('exposure').textContent = (displayTrick.winner === 0 ? 'Presa tua' : 'Presa di ' + names[displayTrick.winner]) + ' · ' + displayTrick.points + ' punti';
+  if (displayTrick) {
+    const winner = displayTrick.winner === 0 ? 'Presa tua' : 'Presa di ' + names[displayTrick.winner];
+    const firstReveal = view.rules === 2 && view.history.length === 1;
+    const message = firstReveal ? ['Briscola a ' + view.trump] : [];
+    if (displayTrick.plays.some(play => play.card === view.calledCard)) {
+      message.push(view.revealed === view.caller ? names[view.caller] + ' in solitaria' : 'Socio: ' + names[view.revealed]);
+    }
+    message.push(winner + ' · ' + displayTrick.points + ' punti');
+    byId('exposure').textContent = message.join(' · ');
+  }
 }
 
 const roleText = { caller:'Sei il chiamante', partner:'Sei il socio', defender:'Sei in difesa', solo:'Giochi in solitaria' };
 function renderHand(canAct) {
   byId('hand-count').textContent = view.hand.length + (view.hand.length === 1 ? ' carta' : ' carte');
-  byId('role').textContent = view.role ? roleText[view.role] : '';
+  byId('role').textContent = view.role === 'partner' ? 'Sei il socio di ' + names[view.caller] : view.role ? roleText[view.role] : '';
+  if (view.blind && view.caller === 0) byId('role').textContent += ' · ' + cards[view.calledCard].label;
   const ordered = [...view.hand].sort((a,b) => suits.indexOf(cards[a].suit) - suits.indexOf(cards[b].suit) || cards[b].strength - cards[a].strength);
   const hand = ordered.map((id, index) => {
     const button = object('hand-card', {type:'play', card:id}, cards[id].label, canAct && view.phase === 'play');
@@ -266,7 +301,8 @@ function instruction() {
     mine ? (view.bid?.rank === 2 ? 'Scegli il totale da chiamare, oppure passa.' : 'Clicca la carta del rango che vuoi chiamare oppure passa.') : 'È il turno di ' + who + '.',
   ];
   if (view.phase === 'declare') return ['Asta aggiudicata',mine ? 'Tocca a te · Scegli il seme' : 'Dichiara ' + who, mine ? 'Clicca il seme della carta chiamata.' : 'Il chiamante sceglie il seme.'];
-  if (view.phase === 'play') return ['Presa ' + (view.history.length + 1) + ' di 8',mine ? 'Tocca a te · Clicca una carta' : 'Gioca ' + who, mine ? 'Clicca una carta della tua mano.' : 'Tieni premuto il panno per accelerare.'];
+  if (view.phase === 'reveal') return ['Prima presa', 'Si rivela il seme', 'Le cinque carte sono sul panno.'];
+  if (view.phase === 'play') return ['Presa ' + (view.history.length + 1) + ' di 8',(view.blind ? 'Al buio · ' : '') + (mine ? 'Tocca a te · Clicca una carta' : 'Gioca ' + who), mine ? 'Clicca una carta della tua mano.' : 'Tieni premuto il panno per accelerare.'];
   if (view.phase === 'redeal') return ['Asta chiusa','Nuova distribuzione','I cinque passi lasciano invariata la classifica.'];
   if (view.phase === 'finished') {
     const maximum = Math.max(...view.scores);
@@ -341,9 +377,13 @@ function renderPanel(canAct) {
     actions.append(pass);
   } else if (view.phase === 'declare' && canAct) {
     const choices = node('div','suits');
-    for (const suit of suits) {
-      const button = object('suit',{type:'declare',suit},'Chiama ' + suit,true);
-      button.append(asset(suit,true),node('span','',suit));
+    for (const action of legal) {
+      const { suit, rank } = action;
+      const solo = view.hand.includes(suit + '-' + view.bid.rank);
+      const label = rank ? rankName(rank) + ' di ' + suit + ' · obbligato'
+        : solo ? suit + ' · gioca da solo' : suit;
+      const button = object('suit', action, 'Chiama ' + label, true);
+      button.append(asset(suit,true),node('span','',label));
       choices.append(button);
     }
     actions.append(choices);
@@ -355,15 +395,22 @@ function renderPanel(canAct) {
   }
 }
 
+function standings() {
+  return names.map((_,seat) => seat).sort((a,b) => view.scores[b] - view.scores[a]);
+}
 function renderRecord() {
   const contract = byId('contract');
   const ticket = byId('contract-ticket');
-  ticket.hidden = !view.calledCard;
+  ticket.hidden = !view.calledCard && !view.blind;
   ticket.replaceChildren();
   contract.replaceChildren();
-  if (view.calledCard) {
+  if (view.blind) {
+    const label = rankName(view.calledRank) + (view.calledRank !== view.bid.rank ? ' obbligato' : '');
+    const summary = names[view.caller] + ' · ' + label + ' a ' + view.bid.target + ' · Prima presa al buio';
+    ticket.textContent = contract.textContent = summary;
+  } else if (view.calledCard) {
     const title = node('div', 'ticket-caption');
-    title.append(node('small','','Contratto'),node('strong','',cards[view.calledCard].label));
+    title.append(node('small','','Chiama ' + names[view.caller]),node('strong','',cards[view.calledCard].label));
     ticket.append(asset(view.trump,true),title,node('span','ticket-points',view.bid.target + ' pt'));
     const icon = asset(view.trump,true);
     icon.className = 'seal-img';
@@ -372,7 +419,7 @@ function renderRecord() {
     contract.textContent = view.bid ? rankName(view.bid.rank) + ' a ' + view.bid.target + ' · ' + names[view.bid.seat] : 'Ancora da assegnare';
   }
   byId('partners').textContent = view.caller === null ? '' :
-    (view.caller === 0 ? 'Chiami tu' : 'Chiama ' + names[view.caller]) + ' · ' + (view.revealed === null ? 'carta chiamata non ancora giocata' :
+    (view.caller === 0 ? 'Chiami tu' : 'Chiama ' + names[view.caller]) + ' · ' + (view.revealed === null ? 'socio ancora nascosto' :
       view.revealed === view.caller ? 'in solitaria' : view.revealed === 0 ? 'il socio sei tu' : 'socio ' + names[view.revealed]);
   const log = byId('auction-log');
   let rows;
@@ -388,10 +435,10 @@ function renderRecord() {
     row.append(node('span','',left),node('span','',right));
     return row;
   }));
-  if (!rows.length) log.textContent = view.calledCard ? 'In corso la prima presa.' : 'In attesa della prima offerta.';
+  if (!rows.length) log.textContent = (view.blind || view.calledCard) ? 'In corso la prima presa.' : 'In attesa della prima offerta.';
   const showDelta = view.result && !displayTrick;
-  byId('scores').replaceChildren(...names.map((name,seat) => ({name, seat, score:view.scores[seat]}))
-    .sort((a,b) => b.score - a.score).map(({name,seat,score}) => {
+  byId('scores').replaceChildren(...standings().map(seat => {
+      const name = names[seat], score = view.scores[seat];
       const line = node('li');
       line.append(node('span','',name),node('span','',signed(score) + (showDelta ? ' (' + signed(view.result.delta[seat]) + ')' : '')));
       return line;
@@ -483,6 +530,9 @@ function advance() {
       render();
       advance();
     });
+  } else if (view.phase === 'reveal') {
+    const expected = stateRef;
+    arm(1100, () => { void commit(expected.turn, {type:'reveal'}, expected); });
   } else if (view.turn !== 0 && ['auction','declare','play'].includes(view.phase)) {
     const expected = stateRef, seat = view.turn;
     const decision = choose(viewFor(expected,seat),table.difficulty);
@@ -559,6 +609,12 @@ function inside(x,y) {
 function cloneObject(source, box) {
   const clone = source.cloneNode(true);
   clone.removeAttribute('id');
+  const action = actionMap.get(source);
+  if (view.blind && action?.type === 'play' && cards[action.card].value === view.calledRank) {
+    clone.replaceChildren(node('span','covered-card'));
+    clone.removeAttribute('title');
+    clone.removeAttribute('aria-label');
+  }
   for (const key of Object.keys(clone.dataset)) delete clone.dataset[key];
   clone.classList.remove('drag-source');
   clone.classList.add('drag-ghost');

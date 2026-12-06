@@ -23,7 +23,7 @@ function draw(generator, limit) {
   return Math.floor(((word ^ (word >>> 14)) >>> 0) * limit / 0x100000000);
 }
 
-function deal(seed, dealer, handNumber, scores) {
+function deal(seed, dealer, handNumber, scores, rules) {
   const generator = { rng: seed };
   const deck = Object.keys(cards);
   for (let index = deck.length - 1; index > 0; index--) {
@@ -34,16 +34,16 @@ function deal(seed, dealer, handNumber, scores) {
   const first = following(dealer);
   deck.forEach((card, index) => hands[(first + index) % seats.length].push(card));
   return {
-    rngVersion: 1, rng: generator.rng, phase: 'auction', turn: first, dealer, hands,
+    rules, rngVersion: 1, rng: generator.rng, phase: 'auction', turn: first, dealer, hands,
     handNumber, scores, bid: null, passed: [], auction: [], caller: null, trump: null,
     calledCard: null, holder: null, revealed: null, trick: [], history: [], result: null,
   };
 }
 
-export function newSession(seed = 0) {
+export function newSession(seed = 0, rules = 2) {
   const generator = { rng: seed >>> 0 };
   const dealer = draw(generator, seats.length);
-  return deal(generator.rng, dealer, 1, seats.map(() => 0));
+  return deal(generator.rng, dealer, 1, seats.map(() => 0), rules);
 }
 
 function roleFor(state, seat) {
@@ -56,14 +56,21 @@ export function viewFor(state, seat) {
   if (!seats.includes(seat)) throw new RangeError('Posto sconosciuto');
   const { phase, turn, dealer, bid, passed, auction, caller, trump, calledCard,
     revealed, trick, history, scores, handNumber, result } = state;
+  const blind = state.rules === 2 && state.calledCard !== null && history.length === 0;
+  const rank = calledCard ? cards[calledCard].value : null;
+  const visibleTrick = blind ? trick.map(play =>
+    cards[play.card].value === rank ? { seat: play.seat, card: null } : play) : trick;
   return structuredClone({
     seat, phase, turn, dealer, hand: state.hands[seat], counts: state.hands.map(hand => hand.length),
-    bid, passed, auction, caller, trump, calledCard, role: roleFor(state, seat),
-    revealed, trick, history, scores, handNumber, result,
+    rules: state.rules, blind, calledRank: rank, bid, passed, auction, caller,
+    trump: blind && seat !== caller ? null : trump,
+    calledCard: blind && seat !== caller ? null : calledCard,
+    role: blind && seat !== caller ? null : roleFor(state, seat),
+    revealed, trick: visibleTrick, history, scores, handNumber, result,
   });
 }
 
-export function legalActions({ seat, turn, phase, hand, bid }) {
+export function legalActions({ seat, turn, phase, hand, bid, rules }) {
   if (seat !== turn) return [];
   if (phase === 'auction') {
     const actions = [{ type: 'pass' }];
@@ -77,7 +84,13 @@ export function legalActions({ seat, turn, phase, hand, bid }) {
     }
     return actions;
   }
-  if (phase === 'declare') return suits.map(suit => ({ type: 'declare', suit }));
+  if (phase === 'reveal') return [{ type: 'reveal' }];
+  if (phase === 'declare') return suits.flatMap(suit => {
+    const standard = { type: 'declare', suit };
+    if (rules !== 2 || bid.rank !== 2 || !hand.includes(suit + '-2')) return [standard];
+    const [rank] = [...ranks].reverse().find(([value]) => !hand.includes(suit + '-' + value));
+    return [{ ...standard, rank }, standard];
+  });
   if (phase === 'play') return hand.map(card => ({ type: 'play', card }));
   if (seat === 0 && ['finished', 'redeal', 'result'].includes(phase)) return [{ type: 'next' }];
   return [];
@@ -119,10 +132,17 @@ function finishHand(state) {
 function placeCard(state, seat, card) {
   const hands = state.hands.map((hand, owner) => owner === seat ? hand.filter(id => id !== card) : hand);
   const trick = [...state.trick, { seat, card }];
-  const revealed = card === state.calledCard ? seat : state.revealed;
+  const blind = state.rules === 2 && !state.history.length;
+  const revealed = !blind && card === state.calledCard ? seat : state.revealed;
   const next = { ...state, hands, revealed, trick, turn: following(seat) };
   if (trick.length < seats.length) return next;
 
+  if (blind) return { ...next, phase: 'reveal', turn: state.caller };
+  return collect(next);
+}
+
+function collect(state) {
+  const { trick } = state;
   let best = trick[0];
   let points = 0;
   for (const play of trick) {
@@ -134,25 +154,29 @@ function placeCard(state, seat, card) {
     }
   }
   const history = [...state.history, { plays: trick, winner: best.seat, points }];
-  const taken = { ...next, turn: best.seat, trick: [], history };
+  const taken = { ...state, phase: 'play', turn: best.seat, trick: [], history };
   return history.length === 8 ? finishHand(taken) : taken;
 }
 
 export function apply(state, seat, action) {
   if (!action || typeof action !== 'object' || !seats.includes(seat) || seat !== state.turn) return state;
-  const choices = legalActions({ seat, turn: state.turn, phase: state.phase, hand: state.hands[seat], bid: state.bid });
+  const choices = legalActions({ seat, turn: state.turn, phase: state.phase, hand: state.hands[seat], bid: state.bid, rules: state.rules });
   // Solo i campi canonici entrano nel verbale pubblico.
   const canonical = choices.find(choice =>
-    Object.entries(choice).every(([key, value]) => Object.hasOwn(action, key) && action[key] === value));
+    Object.keys(choice).length === Object.keys(action).length && Object.entries(choice).every(([key, value]) => Object.hasOwn(action, key) && action[key] === value));
   if (!canonical) return state;
   if (canonical.type === 'next') {
     if (state.phase === 'finished') return newSession(state.rng);
     const number = state.handNumber + (state.phase === 'result' ? 1 : 0);
-    return deal(state.rng, following(state.dealer), number, state.scores);
+    return deal(state.rng, following(state.dealer), number, state.scores, state.rules);
+  }
+  if (canonical.type === 'reveal') {
+    const shown = state.trick.find(play => play.card === state.calledCard);
+    return collect({ ...state, revealed: shown?.seat ?? null });
   }
   if (canonical.type === 'declare') {
     const trump = canonical.suit;
-    const calledCard = `${trump}-${state.bid.rank}`;
+    const calledCard = `${trump}-${canonical.rank ?? state.bid.rank}`;
     const holder = state.hands.findIndex(hand => hand.includes(calledCard));
     return { ...state, phase: 'play', turn: following(state.dealer), trump, calledCard, holder };
   }

@@ -33,7 +33,7 @@
             <div id="center"></div>
             <div id="trick" role="group" aria-label="Carte sul panno"></div>
           </div>
-          <div id="exposure" hidden></div>
+          <div id="exposure" role="status" hidden></div>
           <div class="turn-cue">
             <span id="phase-label"></span>
             <strong id="panel-title" tabindex="-1">Apertura del tavolo</strong>
@@ -85,11 +85,11 @@
     <p>Trascina sul centro del panno una carta campione, un gettone, un seme o una carta della mano. Puoi anche fare clic sull’oggetto o selezionarlo con Tab e premere Invio. Rilascia fuori dal centro o premi Esc per annullare il trascinamento. Tieni premuto il panno per accelerare gli avversari e la raccolta delle prese.</p>
     <h3>L’asta e il socio</h3>
     <p>Ognuno riceve otto carte. Apre l’asta il posto dopo il mazziere e si procede in senso orario. Chiama un rango più basso dell’offerta precedente oppure passa per tutta l’asta. Se passano tutti senza offerte, si ridà con il mazziere successivo.</p>
-    <p>L’ordine è asso, tre, re, cavallo, fante, sette, sei, cinque, quattro, due. L’obiettivo parte da 61. Dopo il due alza l’obiettivo di almeno un punto. A 120 il contratto è aggiudicato subito. Il vincitore sceglie il seme di briscola. Chi possiede la carta chiamata è il suo socio. Se ce l’ha il chiamante, gioca da solo. L’identità diviene pubblica alla giocata della carta chiamata.</p>
+    <p>L’ordine è asso, tre, re, cavallo, fante, sette, sei, cinque, quattro, due. L’obiettivo parte da 61. Dopo il due alza l’obiettivo di almeno un punto. A 120 il contratto è aggiudicato subito. Il vincitore sceglie il seme di briscola. Chi possiede la carta chiamata è il suo socio. Se ce l’ha il chiamante, gioca da solo. Al due, se possiedi il due del seme scelto, puoi anche chiamare la carta più bassa che ti manca in quel seme. Il tavolo conosce subito il valore effettivo.</p>
     <h3>Le otto prese</h3>
-    <p>Il posto successivo al mazziere apre la prima presa. Puoi rispondere con qualsiasi carta. Vince la briscola più forte oppure, in assenza di briscole, la carta più forte del seme d’uscita. Il vincitore apre la presa seguente. Asso, tre, re, cavallo e fante valgono 11, 10, 4, 3 e 2 punti. Le altre carte valgono zero.</p>
+    <p>Nelle nuove partite il seme si conferma in privato. Il posto successivo al mazziere apre la prima presa al buio. Le carte del valore chiamato si posano coperte. Dopo la quinta carta si annuncia il seme, si girano le carte coperte e si assegna la presa. Il socio diventa pubblico appena la sua carta è scoperta. Puoi rispondere con qualsiasi carta. Vince la briscola più forte oppure, in assenza di briscole, la carta più forte del seme d’uscita. Il vincitore apre la presa seguente. Asso, tre, re, cavallo e fante valgono 11, 10, 4, 3 e 2 punti. Le altre carte valgono zero.</p>
     <h3>La classifica</h3>
-    <p>Se il chiamante e il socio raggiungono l’obiettivo, ottengono rispettivamente 2 e 1 punti di classifica. Ogni difensore perde 1 punto. In solitaria il chiamante ottiene 4 punti. Se il contratto fallisce, tutti i segni si invertono. Dopo cinque mani valide vince il totale individuale più alto, anche a pari merito.</p>
+    <p>Se il chiamante e il socio raggiungono l’obiettivo, ottengono rispettivamente 2 e 1 punti di classifica. Ogni difensore perde 1 punto. In solitaria il chiamante ottiene 4 punti. Se il contratto fallisce, tutti i segni si invertono. Il riepilogo di ogni mano mostra posizione, ruolo, variazione e totale per tutti e cinque i giocatori. Dopo cinque mani valide vince il totale individuale più alto, anche a pari merito.</p>
   </dialog>
   <script src="arte-carte.js"></script>
   <script type="module" src="tavolo.mjs"></script>

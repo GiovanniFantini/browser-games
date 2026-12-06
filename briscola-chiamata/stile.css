@@ -232,3 +232,20 @@ body { background:radial-gradient(ellipse at 38% 0%,#263d36,transparent 58%),#10
   position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); padding:0;
 }
 #stage:is([data-phase="finished"],[data-phase="result"]) #hand { visibility:hidden; }
+
+.dealer-chip { display:inline-block; padding:2px 6px; border:2px dotted #867146; border-radius:12px; background:#fff0c8; color:#342b1a; font:600 11px/1.2 var(--sans); }
+.seat:not([data-seat="0"]) .dealer-chip { position:absolute; left:85%; top:48%; }
+.covered-card { display:block; aspect-ratio:0.64; border:3px double #efe3b9; border-radius:5px; background:repeating-linear-gradient(45deg,#793f37 0 4px,#ac7562 4px 6px); }
+.standings { margin:6px auto 0; border-collapse:collapse; text-align:left; color:#fff2d6; font:14px/1.22 var(--sans); }
+.standings :is(th,td) { padding:2px 9px; }
+.standings th { color:#dec999; font-size:11px; }
+.standings td:nth-last-child(-n+2) { text-align:right; font-variant-numeric:tabular-nums; }
+.standings td:last-child { font-weight:700; }
+.my-score { background:#ffffff19; }
+#stage:is([data-phase="finished"],[data-phase="result"]) #actions { top:70%; z-index:2; }
+#stage:is([data-phase="finished"],[data-phase="result"]) #center .center-title { font-size:clamp(18px,2vw,30px); }
+
+.seat[data-seat="4"] .dealer-chip { left:auto; right:85%; }
+
+.table-meta { justify-content:flex-start; gap:12px; }
+#direction { margin-left:auto; }
