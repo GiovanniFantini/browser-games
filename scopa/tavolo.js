@@ -208,15 +208,19 @@
       const cards = preview ? sample.slice(0, cardCount).map(id => catalog.get(id)) : apertura?.centro ?? [];
       for (const { card, x, z, y } of centerLayout(cards, crowded)) {
         const mark = scelta?.bersagli.has(card) ? 'selected' : scelta?.disponibili.has(card) ? 'target'
-          : anteprima?.presa.includes(card) ? 'target' : !scelta && ultimaCalata(card) ? 'calata' : null;
-        placeCard(card, x, z, 0, y, mark);
+          : anteprima?.presa.includes(card) ? 'hover' : !scelta && ultimaCalata(card) ? 'calata' : null;
+        const brightness = anteprima?.presa.length && mark !== 'hover' ? .64 : 1;
+        placeCard(card, x, z, 0, y, mark, brightness);
+        if (mark === 'hover') {
+          renderer.draw('captureCue', x, y + .001, z - cardLength * .45, .035, .035);
+        }
       }
       const hand = preview ? sampleHand : apertura?.mani.player ?? [];
       const oppositeCount = preview ? sampleHand.length : apertura?.mani.opponent.length ?? 0;
       for (const { x, z, rotation, y } of oppositeLayout(oppositeCount)) placeCard('back', x, z, rotation, y);
       for (const { card, x, z, rotation, y } of handLayout(hand)) {
         if (gesto?.card !== card || scelta) {
-          placeCard(card, x, z, rotation, y, anteprima?.carta === card ? 'target' : null);
+          placeCard(card, x, z, rotation, y, anteprima?.carta === card ? 'hover' : null);
         }
       }
     }
@@ -310,14 +314,17 @@
     });
   }
 
-  function placeCard(face, x, z, rotation = 0, y = cardY, mark = null) {
+  function placeCard(face, x, z, rotation = 0, y = cardY, mark = null, brightness = 1) {
     drawCardShadow(x, z, rotation);
-    drawMovingCard({ face, x, y, z, rotation, mark });
+    drawMovingCard({ face, x, y, z, rotation, mark, brightness });
   }
 
-  function drawMovingCard({ face, x, y, z, rotation, roll, mark }) {
-    if (mark) renderer.draw(mark, x, y, z, cardWidth + 2 * markPadding, cardLength + 2 * markPadding, { rotation, roll });
-    renderer.draw(face, x, y, z, cardWidth, cardLength, { rotation, roll });
+  function drawMovingCard({ face, x, y, z, rotation, roll, mark, brightness = 1 }) {
+    if (mark) {
+      const bordo = mark === 'hover' ? .012 : markPadding;
+      renderer.draw(mark, x, y, z, cardWidth + 2 * bordo, cardLength + 2 * bordo, { rotation, roll });
+    }
+    renderer.draw(face, x, y, z, cardWidth, cardLength, { rotation, roll, brightness });
     if (mark === 'selected') {
       renderer.draw('check', x + cardWidth * .4, y + .001, z - cardLength * .41, .034, .034);
     }

@@ -172,6 +172,17 @@ function createScopaArt() {
       ctx.lineCap = ctx.lineJoin = 'round';
       ctx.stroke(new Path2D('M17 33 27 43 47 21'));
     }),
+    hover: cardMark('#ffdb28', 1),
+    captureCue: raster(64, 64, ctx => {
+      ctx.fillStyle = '#182a22';
+      ctx.strokeStyle = '#ffdb28';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.arc(32, 32, 28, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      shape(ctx, 'M19 23H45L32 42Z', '#ffdb28');
+    }),
     target: cardMark('#f3c76d', 3),
     selected: cardMark('#8cdff9', 1),
     calata: cardMark('#e7c5ff', 1),
