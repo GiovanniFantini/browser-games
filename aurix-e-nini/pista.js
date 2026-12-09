@@ -131,9 +131,11 @@ class TrackView {
   draw(race) {
     const g=this.ctx, w=this.width, h=this.height;
     const pos=race.distance+race.runout,time=race.time+race.brakeTime;
-    const horizon=h*(.38-(trackGrade(pos)-.144)*.14), focal=Math.min(h*1.03,w*.94);
+    const rush=clamp((race.velocity-6)/(maxSpeed-6),0,1);
+    const horizon=h*(.38-(trackGrade(pos)-.235)*.10);
+    const focal=Math.min(h*1.03,w*.94)*(1-.24*rush);
     const left=center(pos), slope=tangent(pos), cameraX=race.cameraX;
-    const cameraBack=6.9, cameraHeight=3.55;
+    const cameraBack=6.9-1.42*rush, cameraHeight=3.55-.28*rush;
     function slice(s) {
       const z=s-pos+cameraBack;
       const scale=focal/Math.max(.4,z);
@@ -213,6 +215,15 @@ class TrackView {
           strip(near,far,line,0,line+scratchWidth,0,i===2?'#f8e4d7':'#9ebed2');
         }
         const index=Math.abs(Math.floor(s/4));
+        // Short paint marks and ice cuts are fixed in the world and sweep past the runners.
+        if(s-pos<70 && s>=0 && s<courseLength){
+          const tip=slice(s+1.15);
+          const edge=side*(halfWidth+.38);
+          strip(near,tip,edge,wall*.58,edge+side*.12,wall*.74,
+            index%4===0?'#d77659':'#668fa1',nextWall*.58,nextWall*.74);
+          const groove=side*(1.15+(index*7+(side+1)*3)%13*.14);
+          strip(near,tip,groove,0,groove+.025,0,'#83adc1');
+        }
         const fenced=(s<120 || (s>=464 && s<572) || s>1056);
         if(fenced && s>pos-cameraBack+1) {
           const offset=side*5;

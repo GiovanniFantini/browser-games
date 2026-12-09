@@ -2,7 +2,7 @@
 
 // Grade is vertical drop per horizontal metre. The bridge approach flattens out.
 function trackGrade(distance) {
-  return .144+.066*Math.cos(distance/76)+.032*Math.sin(distance/39);
+  return .235+.115*Math.cos(distance/76)+.068*Math.sin(distance/39);
 }
 
 function resetMotion() {
@@ -19,7 +19,7 @@ function moveSled(run,command,dt) {
   run.heading+=(run.steer*.27-run.heading)*(1-Math.exp(-5*dt));
   // The runners point into the turn before the moving sled follows them.
   const slipSpeed=speed*Math.sin(run.heading)-run.sideSpeed;
-  const lateral=1.65*slipSpeed+outward;
+  const lateral=2.1*slipSpeed+outward;
   run.sideSpeed+=lateral*dt;
   const next=run.x+run.sideSpeed*dt;
   run.x=clamp(next,-railLimit,railLimit);
@@ -37,7 +37,7 @@ function moveSled(run,command,dt) {
   run.contact=atWall;
   run.slip=clamp(Math.abs(slipSpeed)/5,0,1);
   const gravity=9.81*grade/Math.hypot(1,grade);
-  const drag=.10+.0038*speed*speed+.055*slipSpeed*slipSpeed+(atWall?.56:0);
+  const drag=.10+.0021*speed*speed+.031*slipSpeed*slipSpeed+(atWall?.56:0);
   run.velocity=clamp(speed+(gravity-drag)*dt-impactLoss,5,maxSpeed);
   // Smooth the gauge so a short impact is readable in normal play.
   const instant=(run.velocity-speed)/dt;

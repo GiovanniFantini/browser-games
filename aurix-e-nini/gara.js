@@ -4,11 +4,11 @@ const byId=id=>document.getElementById(id);
 const hud=Object.fromEntries(['time','speed','accel','sector','progress','notice'].map(id=>[id,byId(id)]));
 const pressed=new Set();
 const step=1/120;
-const maxSpeed=21;
+const maxSpeed=32;
 const accelerationFormat=new Intl.NumberFormat('it-IT',{maximumFractionDigits:1,minimumFractionDigits:1,signDisplay:'exceptZero'});
 let mode='loading', view, previous=0, accumulator=0, gauge=0;
 let race, record=null, audio, gain, filter;
-const recordKey='aurix-nini:bosco:v2';
+const recordKey='aurix-nini:bosco:v3';
 function readRecord() {
   try {
     const saved=Number(localStorage.getItem(recordKey));
@@ -49,9 +49,10 @@ function soundUpdate() {
     audio.suspend().catch(()=>{});
     return;
   }
-  const volume=(braking?.075:race.contact?.11:.022+.045*race.slip)*race.velocity/maxSpeed;
+  const pace=race.velocity/maxSpeed;
+  const volume=(braking?.075:race.contact?.14:.025+.060*pace*pace+.045*race.slip)*pace;
   gain.gain.setTargetAtTime(volume,audio.currentTime,.06);
-  filter.frequency.setTargetAtTime(braking?2700:race.contact?3900:750+1400*race.slip+500*race.velocity/maxSpeed,audio.currentTime,.06);
+  filter.frequency.setTargetAtTime(braking?2700:race.contact?3900:650+1350*race.slip+2450*pace*pace,audio.currentTime,.06);
 }
 function cancelletto() {
   view.resetWorldQuality();
