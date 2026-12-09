@@ -400,3 +400,9 @@ select {
   }
   .pile[data-position="right"] { left: auto !important; right: 2%; translate: 0 -50%; max-width: 22%; white-space: normal; text-align: center; }
 }
+
+#scelta-combinazione { background: #fff8e6; border: 2px solid #876519; border-radius: .65rem; padding: .8rem 1rem; margin-bottom: .6rem; }
+#scelta-combinazione h2 { font: 600 1.15rem/1.3 Georgia, serif; margin: 0 0 .6rem; }
+#scelta-combinazione div { display: flex; flex-wrap: wrap; gap: .45rem; max-height: 28vh; overflow-y: auto; }
+#scelta-combinazione button { min-height: 44px; padding: .45rem .8rem; border: 1px solid #274939; border-radius: .4rem; background: #305741; color: white; font: inherit; cursor: pointer; }
+#scelta-combinazione button:hover { background: #203d2d; }

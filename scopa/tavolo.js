@@ -2,6 +2,7 @@
   const table = document.querySelector('.table');
   const canvas = table.querySelector('canvas');
   const status = table.querySelector('.status');
+  const pannelloPrese = document.querySelector('#scelta-combinazione');
   const azioniCarte = document.querySelector('.azioni-carte');
   const dealStatus = document.querySelector('.deal-status');
   const turnoSulPanno = table.querySelector('.turno-tavolo');
@@ -725,6 +726,7 @@
   });
 
   function showPlay() {
+    pannelloPrese.hidden = !scelta;
     aggiornaAzioniCarte();
     playStatus.hidden = !apertura || apertura.re >= 3;
     dettaglio.hidden = dealStatus.hidden && playStatus.hidden;
@@ -749,7 +751,7 @@
     if (scelta) {
       const { carta, bersagli } = scelta;
       const somma = [...bersagli].reduce((totale, carta) => totale + carta.value, 0);
-      turnoSulPanno.textContent = somma ? 'Scelto '+somma+' · Aggiungi '+(carta.value-somma) : 'Forma '+carta.value+' con le carte bordate';
+      turnoSulPanno.textContent = somma ? 'Scelto '+somma+' · Aggiungi '+(carta.value-somma) : 'Scegli una presa sopra il tavolo';
       const selezione = [...bersagli].map(card => card.label).join(', ');
       playStatus.textContent = `${carta.label}. ${selezione ? 'Scelte: ' + selezione + '. ' : ''}Clicca le carte con il bordo dorato. ` +
         'Clicca una carta scelta per toglierla o usa Annulla scelta.';
@@ -972,12 +974,27 @@
     }
     scelta = { carta, opzioni, bersagli: new Set() };
     aggiornaScelta();
+    pannelloPrese.scrollIntoView({ block: 'nearest' });
   }
 
   function aggiornaScelta() {
     const { opzioni, bersagli } = scelta;
     const selezionati = [...bersagli];
     const compatibili = opzioni.filter(gruppo => selezionati.every(card => gruppo.includes(card)));
+    pannelloPrese.querySelector('h2').textContent = 'Con '+scelta.carta.label.toLowerCase()+', quale presa vuoi fare?';
+    const corrente = scelta;
+    const pulsanti = compatibili.map(gruppo => {
+      const pulsante = document.createElement('button');
+      pulsante.type = 'button';
+      pulsante.textContent = 'Prendi '+gruppo.map(card => card.label.toLowerCase()).join(' + ');
+      pulsante.addEventListener('click', () => esegui(() => {
+        if (scelta !== corrente) return;
+        const origine = handLayout(apertura.mani.player).find(({ card }) => card === corrente.carta);
+        gioca('player', corrente.carta, gruppo, origine);
+      }));
+      return pulsante;
+    });
+    pannelloPrese.querySelector('div').replaceChildren(...pulsanti);
     scelta.pronta = compatibili.some(gruppo => gruppo.length === bersagli.size);
     scelta.disponibili = new Set(compatibili.flat().filter(card => !bersagli.has(card)));
     showPlay();
@@ -1146,6 +1163,7 @@
   });
 
   function unavailable(message) {
+    pannelloPrese.hidden = true;
     table.classList.remove('ready');
     status.textContent = message;
     status.hidden = false;
