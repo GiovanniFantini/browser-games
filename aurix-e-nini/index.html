@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="it">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aurix e Nini in pista | Bosco dei Larici</title>
+<link rel="icon" href="assets/rondine.svg"><link rel="stylesheet" href="style.css">
+<script defer src="paesaggio.js"></script><script defer src="pista.js"></script><script defer src="dinamica.js"></script><script defer src="gara.js"></script>
+</head>
+<body>
+<canvas id="pista" aria-label="Pista di ghiaccio del Bosco dei Larici"></canvas>
+<main id="start" class="card opening">
+<img class="portrait" src="assets/cancelletto.webp" alt="Aurix con i due codini e Nini, la sua Maine Coon nera">
+<div class="copy"><small>BOB A DUE · 1.260 M</small><h1>Aurix e Nini<br>in pista</h1>
+<p class="subtitle">Bosco dei Larici</p>
+<p>Premi quando l’indicatore passa sulla stella per una spinta più forte.</p>
+<div class="meter"><span aria-hidden="true">★</span><i id="needle"></i></div>
+<button id="go" disabled><span id="goLabel">Caricamento…</span> <kbd>Spazio</kbd></button>
+<p class="keys">← → oppure A / D per sterzare</p></div></main>
+<div id="hud" hidden><div class="route"><span class="team" aria-hidden="true"></span><small>BOSCO DEI LARICI</small><span id="sector"></span><progress id="progress" max="1260" value="0" aria-label="Distanza percorsa"></progress></div>
+<div class="clock"><small>TEMPO</small><output id="time">00:00.00</output></div><div class="speed"><output id="speed">0</output> km/h<small id="accel" aria-label="Accelerazione">0,0 m/s²</small></div>
+<button id="pause" aria-label="Pausa">Ⅱ</button><div id="notice"></div></div>
+<section id="dialog" class="card dialog" role="dialog" aria-modal="true" aria-labelledby="heading" aria-describedby="result" hidden><small>BOSCO DEI LARICI</small><h2 id="heading"></h2><p id="result"></p>
+<button id="primary"></button><button id="restart" class="secondary">Torna al cancelletto</button></section>
+</body></html>
