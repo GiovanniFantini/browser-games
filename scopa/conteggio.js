@@ -16,13 +16,21 @@ function calcolaPrimiera(raccolta) {
   return { carte, totale };
 }
 
-function contaSmazzata(raccolte, scope) {
+function puntiNapola(raccolta) {
+  const denari = new Set(raccolta.filter(carta => carta.suit === 'denari').map(carta => carta.value));
+  let lunghezza = 0;
+  while (denari.has(lunghezza + 1)) lunghezza++;
+  return lunghezza >= 3 ? lunghezza : 0;
+}
+
+function contaSmazzata(raccolte, scope, conNapola = true) {
   const posti = ['player', 'opponent'];
   const [tu, avversario] = posti.map(posto => ({
     carte: raccolte[posto].length,
     denari: raccolte[posto].filter(carta => carta.suit === 'denari').length,
     settebello: raccolte[posto].some(carta => carta.settebello),
     scope: scope[posto].length,
+    napola: conNapola ? puntiNapola(raccolte[posto]) : 0,
     primiera: calcolaPrimiera(raccolte[posto]),
   }));
   const maggioranza = (a, b) => a === b ? null : a > b ? 'player' : 'opponent';
@@ -32,7 +40,7 @@ function contaSmazzata(raccolte, scope) {
     settebello: maggioranza(tu.settebello, avversario.settebello),
     primiera: maggioranza(tu.primiera.totale ?? 0, avversario.primiera.totale ?? 0),
   };
-  const totale = posto => scope[posto].length + Object.values(punti).filter(vincitore => vincitore === posto).length;
+  const totale = posto => scope[posto].length + (posto === 'player' ? tu : avversario).napola + Object.values(punti).filter(vincitore => vincitore === posto).length;
   return {
     player: tu,
     opponent: avversario,

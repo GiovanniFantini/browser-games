@@ -20,7 +20,7 @@ function creaSalvataggioScopa(catalogo) {
       valide(raccolte?.[posto]) && valide(scope?.[posto]) &&
       new Set(scope[posto]).size === scope[posto].length &&
       scope[posto].every(carta => raccolte[posto].includes(carta)));
-    if (![1, 2].includes(dati?.versione) || !posti.includes(dati.mazziere) || !Array.isArray(dati.storia)) return null;
+    if (![1, 2, 3].includes(dati?.versione) || !posti.includes(dati.mazziere) || !Array.isArray(dati.storia)) return null;
     if (dati.livello === undefined) dati.livello = 'media';
     if (!['facile', 'media', 'difficile'].includes(dati.livello)) return null;
     if (dati.versione === 1) dati.generatore = migraStatoMazzo(testo);
@@ -31,7 +31,9 @@ function creaSalvataggioScopa(catalogo) {
     for (const mano of dati.storia) {
       if (!mano || vincitoreScopa(totali) || !validePrese(mano) ||
           !mazzoIntero([...mano.raccolte.player, ...mano.raccolte.opponent])) return null;
-      const { totale } = contaSmazzata(mano.raccolte, mano.scope);
+      if (dati.versione < 3) mano.conNapola = false;
+      if (typeof mano.conNapola !== 'boolean') return null;
+      const { totale } = contaSmazzata(mano.raccolte, mano.scope, mano.conNapola);
       for (const posto of posti) totali[posto] += totale[posto];
     }
 
@@ -59,7 +61,7 @@ function creaSalvataggioScopa(catalogo) {
       if (!ultima || apertura.turno !== null || apertura.tallone.length || apertura.centro.length ||
           !posti.every(posto => stesseCarte(apertura.raccolte[posto], ultima.raccolte[posto]) &&
             stesseCarte(apertura.scope[posto], ultima.scope[posto]))) return null;
-      apertura.conteggio = contaSmazzata(apertura.raccolte, apertura.scope);
+      apertura.conteggio = contaSmazzata(apertura.raccolte, apertura.scope, ultima.conNapola);
     } else if (vincitoreScopa(totali)) return null;
     return dati;
   }
@@ -110,7 +112,7 @@ function creaSalvataggioScopa(catalogo) {
       try {
         if (!uguali(copie(), osservato)) return 'conflitto';
         const stato = apertura && { ...apertura, conteggio: Boolean(apertura.conteggio) };
-        const testo = JSON.stringify({ versione: 2, livello, mazziere, apertura: stato, storia, generatore },
+        const testo = JSON.stringify({ versione: 3, livello, mazziere, apertura: stato, storia, generatore },
           (_, valore) => catalogo.get(valore?.id) === valore && valore ? valore.id : valore);
         if (testo !== osservato[0]) {
           localStorage.setItem(chiave, testo);

@@ -58,13 +58,18 @@
         <button class="campanello" type="button" aria-label="Audio" aria-pressed="false"
           title="Silenzia audio" hidden><span aria-hidden="true"></span></button>
       </figure>
+      <div class="azioni-carte" role="group" aria-label="Le tue carte" hidden></div>
       <div class="segnapunti" role="status" hidden>
         <span>Partita a 11 · <span id="livello-attivo">Media</span></span>
+        <span id="mazziere-attivo"></span>
         <span>Tu <b data-totale="player">0</b></span>
         <span>Avversario <b data-totale="opponent">0</b></span>
         <p id="esito-partita" hidden></p>
       </div>
-      <details class="pannello-conteggio" hidden><summary>Conto della mano</summary>
+      <button type="button" id="riapri-conto" hidden>Rivedi il conteggio</button>
+      <dialog id="fine-smazzata" aria-labelledby="titolo-fine">
+        <h2 id="titolo-fine"></h2>
+        <div class="scorri-conteggio" role="region" aria-label="Punti della smazzata" tabindex="0">
         <table class="conteggio-smazzata">
           <caption>Conteggio della smazzata</caption>
           <thead>
@@ -85,13 +90,18 @@
               <td><span></span><div class="carte-primiera"></div></td>
               <td></td>
             </tr>
+            <tr data-voce="napola"><th scope="row">Napola</th><td></td><td></td><td></td></tr>
             <tr data-voce="scope"><th scope="row">Scope</th><td></td><td></td><td>1 punto per scopa</td></tr>
           </tbody>
           <tfoot>
-            <tr data-voce="totale"><th scope="row">Totale punti</th><td></td><td></td><td></td></tr>
+            <tr data-voce="totale"><th scope="row">Punti della smazzata</th><td></td><td></td><td></td></tr>
+            <tr data-voce="partita"><th scope="row">Totale partita</th><td></td><td></td><td></td></tr>
           </tfoot>
         </table>
-      </details>
+        </div>
+        <footer><button type="button" id="continua-smazzata" autofocus></button>
+          <button type="button" id="rivedi-tavolo">Rivedi il tavolo</button></footer>
+      </dialog>
     </div>
     <button id="mostra-dettaglio" type="button" aria-controls="dettaglio-giocata" aria-expanded="false" hidden>Dettaglio della giocata</button>
     <div id="dettaglio-giocata" class="table-status">

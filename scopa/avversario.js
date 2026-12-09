@@ -8,6 +8,7 @@ function scegliMossaAvversario({ mano, centro, raccolte, scope, ultimoPostoConPr
   const rispostaFinale = carteNelTallone === 0 && mano.length === 1 && carteAllaRisposta === 1;
 
   const prima = raccolte.opponent;
+  const napolaPrima = puntiNapola(prima);
   const primieraPrima = calcolaPrimiera(prima);
   const indicePrima = indicePrimiera(primieraPrima);
   const denariPrima = prima.filter(carta => carta.suit === 'denari').length;
@@ -65,6 +66,7 @@ function scegliMossaAvversario({ mano, centro, raccolte, scope, ultimoPostoConPr
             raccolte.player, nuovaRaccolta);
         }
       }
+      if (prende && !ultima) valore += puntiNapola(nuovaRaccolta) - napolaPrima;
       if (valore > massimo) {
         massimo = valore;
         migliore = { indice, carta, bersagli };

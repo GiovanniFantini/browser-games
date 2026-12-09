@@ -2,6 +2,7 @@
   const table = document.querySelector('.table');
   const canvas = table.querySelector('canvas');
   const status = table.querySelector('.status');
+  const azioniCarte = document.querySelector('.azioni-carte');
   const dealStatus = document.querySelector('.deal-status');
   const turnoSulPanno = table.querySelector('.turno-tavolo');
   const dettaglio = document.querySelector('#mostra-dettaglio');
@@ -14,14 +15,18 @@
   const totaleTu = segnapunti.querySelector('[data-totale="player"]');
   const totaleAvversario = segnapunti.querySelector('[data-totale="opponent"]');
   const mazzoSuccessivo = table.querySelector('.mazzo-successivo');
-  const conteggio = document.querySelector('.pannello-conteggio');
+  const conteggio = document.querySelector('#fine-smazzata');
+  const continua = conteggio.querySelector('#continua-smazzata');
+  const riapriConto = document.querySelector('#riapri-conto');
+  riapriConto.addEventListener('click', () => conteggio.showModal());
+  conteggio.querySelector('#rivedi-tavolo').addEventListener('click', () => conteggio.close());
   const registro = document.querySelector('.registro');
   const elencoSmazzate = registro.querySelector('.smazzate');
   const rivincita = registro.querySelector('.rivincita');
   const statoSalvataggio = document.querySelector('.stato-salvataggio');
   const campanello = table.querySelector('.campanello');
   const audio = creaAudioScopa();
-  const comandiPartita = [mazzoSuccessivo, rivincita];
+  const comandiPartita = [mazzoSuccessivo, rivincita, continua];
   const revisioniComandi = new WeakMap();
   const deckLabel = table.querySelector('[data-position="deck"]');
   const tallonePos = { x: -.531, z: -.129, rotation: -.12 };
@@ -75,6 +80,7 @@
   const totali = { player: 0, opponent: 0 };
   let vincitore = null;
   let timer = null;
+  let anteprima = null;
   let gesto = null;
   let scelta = null;
   let mossaAvversario = null;
@@ -202,7 +208,7 @@
       const cards = preview ? sample.slice(0, cardCount).map(id => catalog.get(id)) : apertura?.centro ?? [];
       for (const { card, x, z, y } of centerLayout(cards, crowded)) {
         const mark = scelta?.bersagli.has(card) ? 'selected' : scelta?.disponibili.has(card) ? 'target'
-          : !scelta && ultimaCalata(card) ? 'calata' : null;
+          : anteprima?.presa.includes(card) ? 'target' : !scelta && ultimaCalata(card) ? 'calata' : null;
         placeCard(card, x, z, 0, y, mark);
       }
       const hand = preview ? sampleHand : apertura?.mani.player ?? [];
@@ -210,7 +216,7 @@
       for (const { x, z, rotation, y } of oppositeLayout(oppositeCount)) placeCard('back', x, z, rotation, y);
       for (const { card, x, z, rotation, y } of handLayout(hand)) {
         if (gesto?.card !== card || scelta) {
-          placeCard(card, x, z, rotation, y);
+          placeCard(card, x, z, rotation, y, anteprima?.carta === card ? 'target' : null);
         }
       }
     }
@@ -458,6 +464,8 @@
 
   function showOpening() {
     segnapunti.hidden = false;
+    const ruolo = document.querySelector('#mazziere-attivo');
+    ruolo.textContent = mazziere ? (mazziere === 'player' ? 'Mazziere: tu · Apre l’avversario' : 'Mazziere: avversario · Apri tu') : '';
     if (mossaAvversario) {
       const dorsi = descriviManoCoperta(apertura.mani.opponent.length);
       const giocata = mossaAvversario.scoperta ? `L’avversario scopre ${apertura.ultimaGiocata.carta.label}.`
@@ -514,8 +522,8 @@
     const esito = apertura?.conteggio;
     const finale = table.querySelector('.finale-scopa');
     finale.hidden = !esito || vincitore === null;
-    conteggio.hidden = !esito;
-    if (!esito) conteggio.open = false;
+    riapriConto.hidden = !esito;
+    if (!esito && conteggio.open) conteggio.close();
     esitoPartita.hidden = !esito;
     mazzoSuccessivo.hidden = !esito || vincitore !== null;
     deckLabel.textContent = !mazzoSuccessivo.hidden
@@ -526,15 +534,22 @@
     esitoPartita.textContent = vincitore === 'player' ? 'Hai vinto la partita · '+totali.player+' a '+totali.opponent
       : vincitore === 'opponent' ? 'Hai perso la partita · '+totali.player+' a '+totali.opponent
         : totali.player === totali.opponent && totali.player >= traguardoScopa
-          ? totali.player+' pari · Clicca il mazzo per lo spareggio.'
-          : 'Clicca il mazzo per la prossima smazzata.';
+          ? totali.player+' pari · Si va allo spareggio.'
+          : 'Smazzata '+storia.length+' conclusa';
     if (!finale.hidden) finale.querySelector('strong').textContent = esitoPartita.textContent;
+    conteggio.querySelector('h2').textContent = esitoPartita.textContent;
+    continua.textContent = vincitore ? 'Nuova partita' : totali.player === totali.opponent && totali.player >= traguardoScopa
+      ? 'Inizia lo spareggio' : 'Inizia la smazzata successiva';
     const { player, opponent, punti, totale } = esito;
+    const sequenza = Array.from({ length: Math.max(player.napola, opponent.napola) },
+      (_, i) => ['Asso', '2', '3', '4', '5', '6', '7', 'Fante', 'Cavallo', 'Re'][i]).join(', ');
     const assegnazione = { player: '1 punto a te', opponent: '1 punto all’avversario' };
     const valori = {
       carte: [player.carte, opponent.carte, assegnazione[punti.carte] ?? 'Parità, 0 punti'],
       denari: [player.denari, opponent.denari, assegnazione[punti.denari] ?? 'Parità, 0 punti'],
       settebello: [player.settebello ? 'Sì' : 'No', opponent.settebello ? 'Sì' : 'No', assegnazione[punti.settebello]],
+      partita: [totali.player, totali.opponent],
+      napola: [player.napola, opponent.napola, sequenza ? sequenza+' di denari' : storia.at(-1)?.conNapola === false ? 'Regole precedenti' : 'Nessuna sequenza'],
       scope: [player.scope, opponent.scope],
       totale: [totale.player, totale.opponent],
     };
@@ -548,6 +563,7 @@
     mostraCartePrimiera(avversario, opponent.primiera);
     esitoPrimiera.textContent = assegnazione[punti.primiera] ??
       (player.primiera.totale === null ? 'Due incomplete, 0 punti' : 'Parità, 0 punti');
+    if (!dialogo.open && !conteggio.open) conteggio.showModal();
   }
 
   function mostraCartePrimiera(cella, primiera) {
@@ -669,7 +685,40 @@
     showOpening();
   }
 
+  function aggiornaAzioniCarte() {
+    azioniCarte.hidden = !apertura || apertura.turno !== 'player' || apertura.re >= 3 || !!mossaAvversario || !!raccoltaInCorso;
+    if (azioniCarte.hidden) return;
+    azioniCarte.setAttribute('aria-label', scelta ? 'Carte da prendere' : 'Le tue carte');
+    const carte = scelta ? apertura.centro.filter(carta => scelta.disponibili.has(carta) || scelta.bersagli.has(carta)) : apertura.mani.player;
+    const pulsanti = carte.map(carta => {
+      const pulsante = [...azioniCarte.children].find(el => el.dataset.carta === carta.id) ?? document.createElement('button');
+      pulsante.type = 'button';
+      pulsante.dataset.carta = carta.id;
+      pulsante.textContent = carta.label;
+      pulsante.setAttribute('aria-pressed', String(scelta ? scelta.bersagli.has(carta) : anteprima?.carta === carta));
+      return pulsante;
+    });
+    if (pulsanti.length !== azioniCarte.children.length || pulsanti.some((el, i) => el !== azioniCarte.children[i])) {
+      azioniCarte.replaceChildren(...pulsanti);
+    }
+  }
+
+  azioniCarte.addEventListener('click', event => {
+    const carta = catalog.get(event.target.dataset.carta);
+    if (!carta || azioneInAttesa || aggiornaDaArchivio() || apertura?.turno !== 'player' || mossaAvversario || raccoltaInCorso) return;
+    if (scelta) {
+      if (scelta.disponibili.has(carta) || scelta.bersagli.has(carta)) scegliCarta(carta);
+    } else if (apertura.mani.player.includes(carta)) {
+      if (anteprima?.carta !== carta || !anteprima.touch) mostraAnteprima(carta, true);
+      else {
+        mostraAnteprima(null);
+        proponiGiocata(carta, handLayout(apertura.mani.player).find(({ card }) => card === carta));
+      }
+    }
+  });
+
   function showPlay() {
+    aggiornaAzioniCarte();
     playStatus.hidden = !apertura || apertura.re >= 3;
     dettaglio.hidden = dealStatus.hidden && playStatus.hidden;
     turnoSulPanno.hidden = playStatus.hidden || !apertura?.turno || !!apertura.conteggio || !!mossaAvversario || !!raccoltaInCorso;
@@ -677,6 +726,15 @@
       : apertura?.turno === 'player' ? 'Tocca a te · Scegli una carta' : 'Gioca l’avversario';
     document.querySelector('#annulla-presa').hidden = !scelta || turnoSulPanno.hidden;
     if (playStatus.hidden) return;
+    if (anteprima && !scelta) {
+      const { carta, presa, numero, touch } = anteprima;
+      const valore = presa.map(c => c.index).join('+');
+      const descrizione = numero > 1 ? 'Una delle '+numero+' prese: '+valore : numero ? 'Presa: '+valore : 'Calata senza presa';
+      turnoSulPanno.textContent = descrizione + (touch ? (numero > 1 ? ' · Ritocca per scegliere' : ' · Ritocca per giocare') :
+        numero > 1 ? ' · Clicca per scegliere' : '');
+      playStatus.textContent = carta.label + '. ' + descrizione + (presa.length ? '. '+presa.map(c => c.label).join(', ') : '');
+      return;
+    }
     if (mossaAvversario && !mossaAvversario.scoperta) {
       playStatus.textContent = 'L’avversario gioca una carta.';
       return;
@@ -758,7 +816,7 @@
       if (raccoltaInCorso) return;
     }
     apertura.conteggio = contaSmazzata(apertura.raccolte, apertura.scope);
-    const mano = { raccolte: apertura.raccolte, scope: apertura.scope };
+    const mano = { conNapola: true, raccolte: apertura.raccolte, scope: apertura.scope };
     storia.push(mano);
     registraSmazzata(mano, storia.length, apertura.conteggio);
     aggiungiTotale(apertura.conteggio);
@@ -775,8 +833,10 @@
   }
 
   function apriMenu(scegli) {
+    mostraAnteprima(null);
     clearTimeout(timer);
     timer = null;
+    if (conteggio.open) conteggio.close();
     configura.hidden = !scegli;
     configura.elements.livello.value = livello;
     riprendi.hidden = !mazziere;
@@ -792,6 +852,7 @@
   cambia.addEventListener('click', () => apriMenu(true));
   riprendi.addEventListener('click', () => {
     dialogo.close();
+    if (apertura?.conteggio) mostraConteggio();
     schedule();
   });
   // Repeated native dismissals may produce a non-cancelable cancel event.
@@ -848,12 +909,22 @@
     apriMenu(true);
   });
 
-  mazzoSuccessivo.addEventListener('click', event => {
-    if (!comandoCorrente(event) || !renderer || !apertura?.conteggio || vincitore !== null) return;
+  continua.addEventListener('click', event => {
+    if (!comandoCorrente(event) || !apertura?.conteggio) return;
+    if (vincitore) apriMenu(true);
+    else prossimaSmazzata();
+  });
+
+  function prossimaSmazzata() {
     esegui(() => {
       mazziere = mazziere === 'player' ? 'opponent' : 'player';
       nuovaApertura();
     });
+  }
+
+  mazzoSuccessivo.addEventListener('click', event => {
+    if (!comandoCorrente(event) || !renderer || !apertura?.conteggio || vincitore !== null) return;
+    prossimaSmazzata();
   });
 
   function gioca(posto, carta, bersagli, origine) {
@@ -950,6 +1021,18 @@
     });
   }
 
+  function mostraAnteprima(carta, touch = false) {
+    if ((anteprima?.carta ?? null) === carta && (!carta || anteprima.touch === touch)) return;
+    const opzioni = carta ? presePossibili(carta, apertura.centro) : [];
+    anteprima = carta ? { carta, presa: opzioni[0] ?? [], numero: opzioni.length, touch } : null;
+    showPlay();
+    schedule();
+  }
+
+  canvas.addEventListener('pointerleave', event => {
+    if (event.pointerType !== 'touch' && !gesto) mostraAnteprima(null);
+  });
+
   function annullaGesto() {
     if (!gesto) return;
     const { pointerId } = gesto;
@@ -975,7 +1058,7 @@
       return;
     }
     const carta = cartaSottoIlPuntatore(event);
-    if (!carta) return;
+    if (!carta) { mostraAnteprima(null); return; }
     const [x, z] = puntoSulTavolo(event, .025);
     gesto = {
       ...carta, pointerId: event.pointerId, startX: event.clientX, startY: event.clientY,
@@ -996,7 +1079,9 @@
 
   canvas.addEventListener('pointermove', event => {
     if (!gesto) {
-      if (cartaSottoIlPuntatore(event)) canvas.dataset.gesture = scelta ? 'target' : 'ready';
+      const sotto = cartaSottoIlPuntatore(event);
+      if (event.pointerType !== 'touch') mostraAnteprima(!scelta && sotto ? sotto.card : null);
+      if (sotto) canvas.dataset.gesture = scelta ? 'target' : 'ready';
       else delete canvas.dataset.gesture;
       return;
     }
@@ -1021,6 +1106,11 @@
       : cartaSottoIlPuntatore(event)?.card === card;
     const origine = { x: gesto.x, z: gesto.z, rotation: gesto.rotation, y: moved ? .025 : .015 };
     annullaGesto();
+    if (valido && !moved && event.pointerType === 'touch' && !(anteprima?.touch && anteprima.carta === card)) {
+      mostraAnteprima(card, true);
+      return;
+    }
+    mostraAnteprima(null);
     if (valido) proponiGiocata(card, origine);
   });
   for (const type of ['pointercancel', 'lostpointercapture']) {
@@ -1045,7 +1135,7 @@
     annullaScelta();
   });
   window.addEventListener('keydown', event => {
-    if (event.key === 'Escape') annullaScelta();
+    if (event.key === 'Escape') { mostraAnteprima(null); annullaScelta(); }
   });
 
   function unavailable(message) {
@@ -1058,7 +1148,9 @@
     dettaglio.hidden = true;
     dealStatus.hidden = true;
     playStatus.hidden = true;
-    conteggio.hidden = true;
+    if (conteggio.open) conteggio.close();
+    riapriConto.hidden = true;
+    azioniCarte.hidden = true;
     segnapunti.hidden = true;
     esitoPartita.hidden = true;
     mazzoSuccessivo.hidden = true;
@@ -1074,6 +1166,7 @@
   }
 
   function scartaTransitori() {
+    anteprima = null;
     revisioneVista++;
     azioneInAttesa = null;
     annullaGesto();
@@ -1097,7 +1190,7 @@
     migrazionePendente = dati?.versione === 1;
     avvisaSalvataggio(avviso || (esterno && dati ? 'Partita aggiornata da un’altra scheda o pagina.' : ''));
     for (const mano of dati?.storia ?? []) {
-      const conteggioMano = contaSmazzata(mano.raccolte, mano.scope);
+      const conteggioMano = contaSmazzata(mano.raccolte, mano.scope, mano.conNapola);
       storia.push(mano);
       registraSmazzata(mano, storia.length, conteggioMano);
       aggiungiTotale(conteggioMano);
