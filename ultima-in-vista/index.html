@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#214b3b">
+  <meta name="description" content="Abbina figure e luoghi in un gioco di carte illustrato per 2-6 giocatori.">
+  <link rel="icon" type="image/png" href="assets/favicon.png">
+  <link rel="preload" href="assets/radura.jpg" as="image">
+  <link rel="stylesheet" href="style.css">
+  <title>Ultima in vista | BrowserGames</title>
+  <script type="module" src="table.js"></script>
+</head>
+<body>
+  <header class="masthead">
+    <a class="quiet home" href="../" aria-label="Torna alla raccolta BrowserGames">← <span>BrowserGames</span></a>
+    <div class="wordmark"><img src="assets/favicon.png" width="32" height="32" alt=""><h1>Ultima in vista</h1></div>
+    <nav aria-label="Comandi della partita">
+      <button class="quiet" id="rules-button" type="button">Regole</button>
+      <button class="quiet" id="setup-button" type="button" aria-label="Nuova partita">Nuova <span>partita</span></button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="arena" aria-label="Tavolo di gioco">
+      <div id="seats" class="seats" role="group" aria-label="Giocatori"></div>
+      <div class="table-center" id="table-center">
+        <div class="stack">
+          <button id="draw" type="button" class="card back" disabled aria-label="Pesca una carta"><span aria-hidden="true">✦</span></button>
+          <span id="deck-count">Mazzo</span>
+        </div>
+        <div class="stack">
+          <div id="pile" class="pile" role="group" aria-label="Cima della pila"></div>
+          <span id="pile-caption">Pila di gioco</span>
+        </div>
+      </div>
+      <section id="lobby" class="lobby" aria-labelledby="lobby-title">
+        <div class="sample" aria-hidden="true" id="sample"></div>
+        <div class="lobby-copy">
+          <h2 id="lobby-title">Ultima<br> in vista</h2>
+          <p>Abbina le figure o i luoghi.<br>Resta per primo senza carte!</p>
+          <form id="setup">
+            <label>Modalità
+              <select id="mode">
+                <option value="bots">Contro il computer</option>
+                <option value="local">Sul dispositivo, a turno</option>
+              </select>
+            </label>
+            <label>Giocatori
+              <select id="count"><option>2</option><option selected>3</option><option>4</option><option>5</option><option>6</option></select>
+            </label>
+            <button type="submit" class="primary">Gioca <span aria-hidden="true">→</span></button>
+          </form>
+          <button id="resume" class="quiet" type="button" hidden>Torna alla partita</button>
+        </div>
+      </section>
+      <div class="effects" id="effects" aria-hidden="true"></div>
+    </section>
+
+    <section class="rack" id="rack" aria-labelledby="hand-title" hidden>
+      <div class="rack-top">
+        <div><h2 id="hand-title" tabindex="-1">La tua mano</h2><p id="status" role="status" aria-atomic="true"></p></div>
+        <div id="choices" class="choices"></div>
+      </div>
+      <div id="hand" class="hand" role="group" aria-label="Carte in mano"></div>
+    </section>
+  </main>
+
+  <dialog id="rules" aria-labelledby="rules-title">
+    <div class="dialog-sheet">
+      <form method="dialog" class="dialog-head"><h2 id="rules-title">Come si gioca</h2><button class="quiet" type="submit">Chiudi</button></form>
+      <div class="rules-copy">
+        <p>Da 2 a 6 giocatori. Si parte con 6 carte a testa. Vince chi svuota per primo la sua mano.</p>
+        <ol>
+          <li>Gioca una carta con la stessa figura o lo stesso luogo della carta in cima alla pila. Le carte azione hanno un luogo ma nessuna figura da abbinare.</li>
+          <li>Se non puoi giocare, pesca una carta. Se è compatibile, la giochi subito. Altrimenti la tieni e passi.</li>
+          <li>Se alla fine del tuo turno ti rimane una carta, la mostri a tutti. Torna coperta quando ne peschi o ricevi un’altra.</li>
+        </ol>
+        <dl>
+          <dt>Eco</dt><dd>Puoi giocare anche una carta illustrata dello stesso luogo dalla tua mano.</dd>
+          <dt>Staffetta</dt><dd>Consegna al prossimo giocatore una carta a tua scelta. Se era l’ultima, vinci.</dd>
+          <dt>Bivio</dt><dd>Puoi giocarlo sempre. Indica uno dei due luoghi. Finché Bivio è in cima, sono validi quel luogo e gli altri Bivio.</dd>
+        </dl>
+        <p>Se esaurisci la mano giocando una carta azione o Bivio, vinci subito. Quando il mazzo finisce si rimescolano le carte sotto la cima. Se tutti passano di fila perché non possono giocare né pescare, vince chi ha meno carte, anche a pari merito.</p>
+      </div>
+      <label class="motion"><input type="checkbox" id="less-motion"> Riduci le animazioni</label>
+    </div>
+  </dialog>
+
+  <dialog id="privacy" closedby="none" aria-labelledby="privacy-title">
+    <div class="dialog-sheet centered">
+      <img src="assets/riccio.jpg" class="dialog-icon" alt="">
+      <h2 id="privacy-title"></h2>
+      <p>Passa il dispositivo a chi deve giocare.</p>
+      <button type="button" class="primary" id="reveal">Mostra le mie carte</button>
+    </div>
+  </dialog>
+
+  <dialog id="result" aria-labelledby="result-title">
+    <div class="dialog-sheet centered">
+      <img src="assets/volpe.jpg" class="dialog-icon" alt="">
+      <h2 id="result-title"></h2>
+      <p id="result-detail"></p>
+      <div class="end-actions"><button type="button" class="primary" id="rematch">Rivincita</button><button type="button" class="quiet" id="finish-setup">Cambia tavolo</button></div>
+    </div>
+  </dialog>
+
+  <noscript>Attiva JavaScript per giocare.</noscript>
+</body>
+</html>

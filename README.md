@@ -23,6 +23,8 @@ NIGHT CIRCUIT: Neon Streets è il secondo gioco della raccolta: guida arcade 3D 
 - [NIGHT CIRCUIT: avvio e controlli](games/night-circuit/README.md)
 - [NIGHT CIRCUIT: requisiti e roadmap](games/night-circuit/docs/requisiti.md)
 
+[Ultima in vista](games/ultima-in-vista/README.md) è un gioco di carte illustrato da 2 a 6, contro il computer o a turno sullo stesso dispositivo.
+
 ## Organizzazione
 
 Ogni gioco vive in `games/<identificativo>/`, con codice, risorse e documentazione dedicati. La [home della raccolta](https://giovannifantini.github.io/browser-games/) è pubblica. Da due schede si aprono NIGHT CIRCUIT o Time Defense. La pagina e le copertine sono in collection/.
