@@ -28,7 +28,20 @@ Due modalità da 2 a 6 posti. Contro computer ci sono da uno a cinque avversari 
 
 Le carte utilizzabili sono evidenziate. Le azioni specifiche ed eventuali scelte compaiono accanto alla mano. Il tavolo offre Regole, Nuova partita, Rivincita e movimento ridotto. Le illustrazioni di origine, create con ImageGen integrato, sono una radura in gouache con centro libero e un atlante 4 × 3 di figure, azioni e riccio. Il gioco usa ritagli ottimizzati e una copertina composta dallo stesso materiale grafico.
 
+## Piccoli, 3 e 4 anni
+
+Variante individuale per chi ancora non legge. La volpe mostra un indizio visivo. Tra tre carte si cerca lo stesso animale della carta sulla pila, poi lo stesso colore, alternando le due richieste. Ogni carta scelta correttamente diventa la nuova cima e vale una stella. La partita termina alla quinta stella. Se si tocca un’altra carta, si può riprovare con un aiuto. Anche toccando la volpe o aspettando 6,5 secondi si evidenzia la risposta. Il tempo è libero.
+
+Gli otto animali sono coniglio, leone, rana, panda, elefante, papera, gatto e maialino. Un simbolo accompagna ogni colore. Il cuore è rosso, il cerchio blu, il triangolo giallo e il rombo viola. La forma compare in bianco sugli angoli di ciascuna carta del colore corrispondente.
+
+Il gioco usa il confronto di figura e luogo del tavolo classico, assegnando al colore la funzione di luogo. Il tasto audio abilita i suoni generati nel browser e legge gli indizi quando il dispositivo offre una voce italiana locale. La preferenza di movimento è condivisa con il gioco classico. Il carattere Fredoka è incluso con la [licenza OFL](../assets/fredoka-OFL.txt).
+
 ## Illustrazioni
+
+Piccoli usa due immagini create con ImageGen integrato e ottimizzate nella cartella `assets/`. Richieste di generazione:
+
+- Create a 16:9 horizontal video game environment illustration, highly polished colorful stylized preschool storybook scenery. Full bleed bright blue sky with plump soft white clouds, small whimsical golden sun in top left. Saturated playful rainbow arcing through the upper right quarter behind two rounded apple trees. Gentle hills, layers of aqua blue mountains low on the horizon, distant little colorful village with orange roofs on far left, green bushes left and right with little pink daisies. Large empty vivid spring green meadow over lower 58 percent of the picture, with a few bright blades of grass and tiny yellow flowers and some large foreground white daisies framing lower left and right corners. Cozy children's illustration, juicy confident colors, soft shaded volume, smooth graphic shapes, painterly soft cel shading with light grain. Calm and very simple in the middle for a game overlay, horizon at height 42%. No text, no marks, no interface, no cards, no characters.
+- A perfectly regular square sprite sheet 3 by 3. NINE different adorable baby animal character portraits, each centered perfectly in its own equally large square cell of an imaginary 3 x 3 grid. Pure solid white background throughout, no lines, no borders, no text. White padding on every side of each portrait and no overlap. Each animal is a large round chibi head and two tiny paws, looking at you, bold clear silhouette, rosy cheeks, big friendly sparkling eyes, joyful open-mouthed smile. Premium original preschool game art with smooth cel shaded illustration and soft cute dimensional details, very vivid rich candy colors, designed to be legible very small. No hats, no accessories, no bodies, no shadow. Top row from left to right: ORANGE FOX, pink bunny rabbit with long ears, golden honey lion with brown mane. Middle row: green frog, black and white panda, turquoise blue elephant with big ears and curled trunk. Bottom row: bright yellow duckling, lavender kitten with whiskers, rosy pink piglet with round nose. All NINE portraits clearly separated with blank white space for slicing in equal squares. 1:1 square image.
 
 ImageGen integrato. Le immagini utilizzate sono in `games/ultima-in-vista/assets/` e nella build statica.
 

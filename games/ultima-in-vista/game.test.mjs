@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { act, botMove, cards, legal, matches, places, start, viewFor } from './game.js';
+import { animals, deal, fits, goal, shapes } from './coppie.js';
 
 function randomFrom(seed) {
   return () => {
@@ -15,6 +16,27 @@ function fixture({ hands, top = 'casa-borgo-1', deck = [], below = [], place = n
 }
 
 const play = (state, value) => act(state, { type: 'play', value });
+
+test('Piccoli, una sola risposta coerente con la richiesta della volpe per ogni carta', () => {
+  const random = randomFrom(425);
+  for (const figure of animals) {
+    for (const place of Object.keys(shapes)) {
+      let previous = { kind: 'picture', figure, place };
+      for (let score = 0; score < goal; score++) {
+        const { target, choices, sameAnimal } = deal(previous, score, random);
+        assert.deepEqual(target, previous);
+        assert.equal(choices.length, 3);
+        assert.equal(new Set(choices.map(card => card.figure)).size, 3);
+        assert.equal(new Set(choices.map(card => card.place)).size, 3);
+        const valid = choices.filter(card => fits(card, target));
+        assert.equal(valid.length, 1);
+        assert.equal(valid[0].figure === target.figure, sameAnimal);
+        assert.equal(valid[0].place === target.place, !sameAnimal);
+        previous = valid[0];
+      }
+    }
+  }
+});
 
 test('Mazzo da 76 carte e apertura illustrata con 6 carte a testa', () => {
   assert.equal(cards.size, 76);

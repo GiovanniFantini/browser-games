@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#16a8fe">
+  <title>Piccoli | Ultima in vista</title>
+  <link rel="icon" href="assets/volpina.jpg">
+  <link rel="preload" href="assets/prato.jpg" as="image">
+  <link rel="stylesheet" href="piccoli.css">
+  <script type="module" src="piccoli.js"></script>
+</head>
+<body>
+  <svg xmlns="http://www.w3.org/2000/svg" width="0" height="0" style="position:absolute" aria-hidden="true">
+    <defs>
+      <path id="star" d="M25 4Q27 3 28 6L34 17 46 19Q49 20 47 23L38 32 40 44Q40 48 36 46L25 40 14 46Q10 48 10 44L12 32 3 23Q1 20 4 19L16 17 22 6Q23 3 25 4Z"/>
+    </defs>
+  </svg>
+  <header>
+    <a class="circle" href="./index.html" aria-label="Torna a Ultima in vista" title="Torna al gioco classico">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M3 15 16 4 29 15M7 13v14h6v-8h6v8h6V13"/></svg>
+    </a>
+    <div id="stars" role="img" aria-label="0 stelle su 5"></div>
+    <div class="controls">
+      <button class="circle" id="sound" aria-label="Suoni e voce" aria-pressed="false" title="Suoni e voce">
+        <svg viewBox="0 0 32 32" aria-hidden="true">
+          <path d="M4 12h5l8-7v22l-8-7H4Z" fill="currentColor"/>
+          <path class="off" d="m22 13 6 6m0-6-6 6"/>
+          <path class="on" d="M22 11q5 5 0 10M26 7q9 9 0 18"/>
+        </svg>
+      </button>
+      <button class="circle" id="info" aria-label="Come si gioca" title="Come si gioca">?</button>
+    </div>
+  </header>
+  <main>
+    <h1 class="sr">Ultima in vista per i piccoli</h1>
+    <div class="stack"><div id="target" role="img"></div></div>
+    <button id="guide" title="Mostra un aiuto">
+      <img src="assets/volpina.jpg" width="90" height="90" alt="">
+      <span id="prompt"></span>
+      <span id="clue" aria-hidden="true"></span>
+      <svg viewBox="0 0 36 36" aria-hidden="true"><path d="M14 26C14 21 8 20 8 13a10 10 0 0 1 20 0c0 7-6 8-6 13Z" fill="#ffdb36"/><path d="M15 30h6M17 33h2m-1-8v-8l-3-3m3 3 3-3"/></svg>
+    </button>
+    <section id="choices" aria-label="Scegli una carta"></section>
+    <p class="sr" id="message" aria-live="polite" aria-atomic="true"></p>
+  </main>
+  <dialog id="rules" aria-labelledby="help-title">
+    <h2 id="help-title">Gioca con la volpe</h2>
+    <p>Guarda la carta sulla pila. Tocca quella con lo stesso animale o lo stesso colore. Ogni colore ha la sua forma.</p>
+    <p>Ogni coppia vale una stella. Ne bastano cinque! Puoi riprovare quante volte vuoi. Tocca la volpe per un aiuto.</p>
+    <label><input id="motion" type="checkbox"> Riduci le animazioni</label>
+    <form method="dialog"><button class="action">Ho capito</button></form>
+  </dialog>
+  <dialog id="finish" aria-labelledby="winner">
+    <img alt="" src="assets/volpina.jpg" width="130" height="130">
+    <div class="trophy" aria-hidden="true"></div>
+    <h2 id="winner">Cinque stelle!</h2>
+    <button class="action" id="again">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><path d="M6 13a11 11 0 1 1 2 11M5 5v9h9"/></svg>
+      Ancora
+    </button>
+    <a href="./index.html">Torna al gioco classico</a>
+  </dialog>
+  <noscript>Attiva JavaScript per giocare.</noscript>
+</body>
+</html>

@@ -144,6 +144,14 @@ main { display: flex; flex-direction: column; min-height: calc(100svh - 64px); }
 .primary:hover { background: #9c3d2a; }
 #setup .primary { grid-column: 1/-1; margin-top: 4px; display: flex; justify-content: space-between; align-items: center; }
 #resume { margin-top: 10px; }
+.little {
+  display: flex; align-items: center; gap: 10px; margin-top: 14px; padding: 5px 18px 5px 7px;
+  background: #0965cf; color: white; border-radius: 14px; font-weight: 800;
+  text-decoration: none; box-shadow: 0 4px #084a9e;
+}
+.little img { border-radius: 50%; padding: 4px; background: white; }
+.little span { margin-left: auto; }
+.little:hover { background: #0455af; }
 dialog {
   width: min(92vw, 565px); border: 2px solid #e8bf77; border-radius: 22px;
   padding: 0; color: var(--ink); background: var(--paper); box-shadow: 0 20px 70px #112c28aa;
