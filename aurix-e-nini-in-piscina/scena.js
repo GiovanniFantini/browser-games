@@ -47,46 +47,11 @@ function mix(a,b,t) {
   return a+(b-a)*t
 }
 
-// I due pezzi si sovrappongono sul perno del gomito o del ginocchio.
-function jointed(upper,lower,x,y,angle,bend,length,depth=1,foreshorten=1) {
-  g.save()
-  g.translate(x,y)
-  g.scale(1,depth)
-  g.rotate(angle)
-  function segment(part,from,to) {
-    g.save()
-    g.beginPath()
-    g.roundRect(from,-part[7]/2,to-from,part[7],part[7]*.45)
-    g.clip()
-    g.drawImage(art.nuoto,...part)
-    g.restore()
-  }
-  segment(upper,upper[4],length===92 ? length-4 : length+10)
-  g.translate(length,0)
-  // Distribuisce la curvatura della manica sull'intero gomito.
-  if (length===92) {
-    for (let i=0;i<=8;i++) {
-      const u = i/8
-      g.save()
-      g.translate(-13*(1-u)**2+13*u*u*cos(bend),13*u*u*sin(bend))
-      g.rotate(Math.atan2(u*sin(bend),1-u+u*cos(bend)))
-      g.drawImage(art.nuoto,585+u*150,443,55,155,-6,-14,12,28)
-      g.restore()
-    }
-  }
-  g.rotate(bend)
-  g.scale(foreshorten,1)
-  segment(lower,length===92 ? 4 : -9,lower[4]+lower[6])
-  g.restore()
-}
-
 // Il costume segue la rotazione lungo l'asse spalle-bacino.
 // Proiettiamo la superficie curva in fasce, lasciando la cintura in posizione.
-function torso(free,roll,twist,hip) {
+function torso(free,roll,twist,hip,rise,angle) {
   g.save()
-  const rise = 5+3*free-3*roll+3*hip*(1-free)
   g.translate(-7,rise)
-  const angle = -.041+.001*free+.023*roll-.012*hip*(1-free)-.045*twist
   g.rotate(angle)
   g.beginPath()
   g.moveTo(6,-25)
@@ -117,171 +82,120 @@ function torso(free,roll,twist,hip) {
   }
 }
 
-// Angoli in radianti e scorcio del braccio sul piano della corsia.
-// I due estremi coincidono con l'uscita e l'ingresso della mano in acqua.
-const recoveryKeys = [
-  [Math.PI, Math.PI, 1],
-  [3.58, 3.03, .93],
-  [4.13, 2.74, .88],
-  [4.25, 2.94, .82],
-  [5.25, -.18, .99],
-  [5.38, -.23, 1],
-  [5.53, -.27, 1],
-  [5.93, -.08, 1],
-  [2*Math.PI, 0, 1]
+// Un giro intero per braccio, dal fianco alla presa e di nuovo al fianco.
+// Angoli assoluti di omero e avambraccio, scorcio dei due segmenti.
+// I valori oltre 360° evitano inversioni fra due pose adiacenti.
+const crawlStroke = [
+  [180,180,1,1],[202,170,1,.95],[226,147,1,.88],[244,130,1,.78],
+  [261,102,1,.60],[291,56,1,.67],[321,16,1,.90],[345,3,1,.99],
+  [360,0,1,1],[362,3,1,1],[369,18,1,.96],[387,52,.91,.86],
+  [419,97,.82,.8],[461,136,.78,.86],[502,158,.86,.92],[525,170,.97,.99]
 ]
-function recoveryAt(a) {
-  const pos = a*(recoveryKeys.length-1)
-  const i = Math.min(Math.floor(pos),recoveryKeys.length-2)
-  const u = pos-i
-  return recoveryKeys[i].map((start,j)=>{
-    const end = recoveryKeys[i+1][j]
-    const before = recoveryKeys[Math.max(0,i-1)][j]
-    const after = recoveryKeys[Math.min(i+2,recoveryKeys.length-1)][j]
-    return mix(start,end,u*u*(3-2*u))+.5*u*(1-u)*((1-u)*(end-before)-u*(after-start))
+const backStroke = [
+  [180,180,1,1],[200,208,1,1],[221,234,1,1],[242,258,1,1],
+  [264,281,1,1],[286,303,1,1],[311,325,1,1],[337,346,1,1],
+  [360,360,1,1],[377,382,.97,.98],[404,411,.85,.85],[441,441,.72,.68],
+  [479,465,.74,.66],[505,489,.83,.8],[519,508,.95,.94],[530,524,1,1]
+]
+function sampleArm(keys,u) {
+  const pos = u*8
+  const i = Math.floor(pos)
+  const t = pos-i
+  return keys[i%16].map((_,axis)=>{
+    const at = j=>keys[(j+16)%16][axis]+(axis<2 && (keys===backStroke || axis===0) ? 360*Math.floor(j/16) : 0)
+    const a=at(i-1), b=at(i), c=at(i+1), d=at(i+2)
+    return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
   })
 }
 
-// Il recupero segue una curva continua dalla spalla fino alle dita.
-// Il controllo passa per il gomito e la manica mantiene lo spessore lungo l'arco.
-function recoveryArm(angle,bend,projection,free,lift) {
-  const elbowX = 96*cos(angle)
-  const elbowY = 96*sin(angle)
-  const trailing = clamp((4.8-angle)*2)
-  const tipX = elbowX+139*projection*cos(angle+bend)-free*lift*11*trailing
-  const tipY = elbowY+139*projection*sin(angle+bend)-free*lift*(1-clamp((4.8-angle)*2))*39+free*22*clamp((angle-5.86)/.42)
-  const bow = lift*(1-free)*28
-  const controlX = 2*elbowX-.5*tipX-bow-free*lift*73*trailing
-  const controlY = 2*elbowY-.5*tipY-free*lift*(22+55*(1-trailing))
-  if (free*lift>.05) {
+// Stessa manica lungo tutto il gesto. Le fasce si sovrappongono sul gomito.
+function drawArm(u,free,sx,sy) {
+  const back=sampleArm(backStroke,u), crawl=sampleArm(crawlStroke,u)
+  const upper=mix(back[0],crawl[0],free)*PI/180
+  // Interpola le proiezioni, evitando un giro inverso durante il cambio.
+  const dx=mix(cos(back[1]*PI/180)*back[3],cos(crawl[1]*PI/180)*crawl[3],free)
+  const dy=mix(sin(back[1]*PI/180)*back[3],sin(crawl[1]*PI/180)*crawl[3],free)
+  const length=100*mix(back[2],crawl[2],free)
+  const ex=sx+length*cos(upper), ey=sy+length*sin(upper)
+  const fore=Math.atan2(dy,dx)
+  const span=Math.max(9,136*Math.hypot(dx,dy))
+  const bend=Math.atan2(sin(fore-upper),cos(fore-upper))
+  g.save()
+  g.translate(sx,sy)
+  g.rotate(upper)
+  g.drawImage(art.nuoto,45,403,662,244,-16,-26,length+10,52)
+  g.restore()
+  g.save()
+  g.translate(ex,ey)
+  // Le due parti della manica ruotano sullo stesso perno.
+  g.rotate(upper)
+  const steps=compact?7:10
+  for(let i=0;i<=steps;i++){
+    const a=i/steps
     g.save()
-    g.globalAlpha = clamp(free*lift*3)
-    g.translate(.5*controlX+.25*tipX,.5*controlY+.25*tipY)
-    g.rotate(angle)
-    g.beginPath()
-    g.arc(0,0,13,0,2*PI)
-    g.clip()
-    g.drawImage(art.nuoto,599,454,142,141,-15,-15,30,30)
+    g.translate(-16*(1-a)**2+16*a*a*cos(bend),16*a*a*sin(bend))
+    g.rotate(a*bend)
+    g.drawImage(art.nuoto,640+120*a,403,64,244,-5,-26,10,52)
     g.restore()
   }
-  const tip = g.getTransform().transformPoint({x:tipX,y:tipY+free*lift*trailing*11})
-  const count = compact ? 25 : 36
-  for (let i=0;i<count;i++) {
-    const k = (i+.5)/count
-    const t = k+.38*k*(1-k)
-    const u = 1-t
-    // Nel libero il cambio di direzione è concentrato al gomito.
-    const delta = t-.5
-    const radius = Math.sqrt(delta*delta+.0144)
-    const span = Math.sqrt(.2644)-.12
-    const profile = mix(4*u*t,(Math.sqrt(.2644)-radius)/span,free)
-    const slope = mix(4*(1-2*t),-delta/(radius*span),free)
-    const offsetX = (2*controlX-tipX)*.25
-    const offsetY = (2*controlY-tipY)*.25
-    const x = t*tipX+profile*offsetX
-    const wrist = clamp((t-.7)/.3)
-    const drop = free*lift*trailing*11
-    const y = t*tipY+profile*offsetY+drop*wrist*wrist
-    const dx = tipX+slope*offsetX
-    const dy = tipY+slope*offsetY+2*drop*wrist/.3
-    const width = Math.hypot(dx,dy)*(1+.38*(1-2*k))/count+1.6+free*lift*6*Math.exp(-((k-.44)**2)/.022)
-    g.save()
-    g.translate(x,y)
-    g.rotate(Math.atan2(dy,dx))
-    g.drawImage(art.nuoto,65+i*1566/count,403,1566/count+4.5,244,-width/2,-25,width,50)
-    g.restore()
-  }
-  return {x:tip.x*710/g.canvas.width-320,y:tip.y*490/g.canvas.height-312}
+  g.rotate(bend)
+  g.drawImage(art.nuoto,754,403,892,244,5,-26,span-5,52)
+  g.restore()
+  return {x:ex+136*dx,y:ey+136*dy}
 }
 
 function swimmer(r,x,y) {
   const turn = clamp(r.turn/turnDuration)
-  const progress = turn*.73+.27*turn*turn*(3-2*turn)
+  const progress = turn*turn*(3-2*turn)
   const free = r.free ? 1-progress : progress
-  const phase = r.cycle + .012*sin(2*PI*r.cycle) + (r.arm ? 0 : .012*sin(r.time*2))
-  const reach = clamp((r.x-24.62)/.38)
-  const speed = clamp(r.v*1.6)
-  const roll = sin(PI*phase+.33+.74*sin(2*PI*turn))
-  const shoulder = 115+7*cos(PI*phase)-free*6
-  const twist = sin(PI*turn)
-  const height = 1+8*roll-6*free
-  let recovering = false
+  const phase = r.cycle
+  const speed = clamp(r.glide*1.35)
+  const roll = sin(PI*phase+.33)
+  const twist = sin(PI*turn)**2
+  const hip = sin(PI*phase-.69)
+  const rise = 6+2*free-2*roll+2*hip*(1-free)
+  const angle = -.052+.012*free+.022*roll-.012*hip*(1-free)-.033*twist
+  // Tutti i perni partono dall'asse del costume, compresi collo e bacino.
+  const shoulder = 115+3*cos(PI*phase)-5*free
+  const height = rise+shoulder*sin(angle)-4+4*roll
+  const breath = .5+.5*cos(PI*(phase-1.48))
+  const headX = shoulder+81+2*free
+  const headY = height-35+free*(13-15*breath)-4*twist
+  let recovering = null
   function arm(side) {
-    // Recupero dalla coscia verso la testa, poi presa e trazione in acqua.
-    const u = (phase+side)%2
-    const above = u<1
-    const a = above ? u : 1-mix(u-1+.15*sin(PI*(u-1)),clamp((u-1.405)/.595),free)
-    const lift = sin(PI*a)
-    const [elbow,hand,projection] = recoveryAt(a)
-    // Accelerazione dopo l'uscita e rallentamento prima dell'ingresso.
-    const sweep = a-.019*sin(2*PI*a)
-    const back = PI*(1+sweep)-.035*lift+.02*sin(2*PI*a)
-    const flex = .64*lift
-    const angle = above ? mix(back,elbow,free) : PI*(1-a)+.42*lift
-    const forearmX = mix(cos(back+flex),projection*cos(hand),free)
-    const forearmY = mix(sin(back+flex),projection*sin(hand),free)
-    const bend = (above ? Math.atan2(forearmY,forearmX)-angle : -(.67+.55*free)*lift)-twist*.42
-    const target = side ? 2*PI : PI
-    const finalAngle = above ? angle : angle+2*PI
-    const direction = finalAngle+twist*(side?.32:-.16)+reach*Math.atan2(sin(target-finalAngle),cos(target-finalAngle))
+    const u=(phase+side)%2
+    const sx=shoulder+(side?1:-1)*3*roll
+    const sy=height+(side?1:-1)*(8+4*roll)
+    const depth = u>1 ? 1-.22*sin(PI*u)**2 : 1
     g.save()
-    g.translate(shoulder,height+(side?6:-5))
-    g.beginPath()
-    g.arc(0,0,14,0,PI*2)
-    g.clip()
-    g.drawImage(art.nuoto,170,445,144,157,-15,-15,30,30)
+    g.translate(sx,sy)
+    g.scale(1,depth)
+    g.translate(-sx,-sy)
+    const tip=drawArm(u,free,sx,sy)
     g.restore()
-    g.save()
-    g.translate(shoulder,height)
-    g.scale(1.09,1.09+.08*lift*(1-free))
-    g.translate(-shoulder,-height)
-    if (!above && (lift>.001 || free>.01) && reach===0) {
-      // La mano passa sotto la linea del fianco prima di tornare in superficie.
-      g.translate(shoulder,height+(side?6:-5))
-      const pull = PI*(1-a)
-      const dx = (226+11*free)*cos(pull)
-      const dy = (125-19*free)*sin(pull)**.72+22*free*clamp(1-pull*1.6)
-      const length = Math.hypot(dx,dy)
-      const elbow = Math.atan2(dy,dx)
-      g.rotate(elbow)
-      g.scale(length/235,1)
-      recoveryArm(-(.13+.29*free)*lift,(.22+.48*free)*lift,1,0,lift)
-      g.restore()
-      return
-    }
-    if (above && (lift>.001 || free>.01) && reach===0) {
-      g.translate(shoulder,height+(side?6:-5)+(side?3:-4)*twist)
-      const projectionLength = Math.hypot(forearmX,forearmY)
-      recovering = recoveryArm(angle,bend,projectionLength,free,lift)
-      g.restore()
-      return
-    }
-    jointed([45,402,710,245,-18,-25,122,50],
-      [605,402,1040,245,-12,-23,155,46],
-      mix(shoulder,110,reach),height+(side?6:-5)+(side?8:-10)*twist,direction,Math.atan2(sin(bend),cos(bend))*(1-reach),92,
-      above ? 1 : 1-.34*lift,above ? Math.max(.32,Math.hypot(forearmX,forearmY)) : 1)
-    g.restore()
+    if(u<1) recovering=tip
   }
   g.save()
   const kicks = []
   for (const side of [-1,1]) {
     const beat = r.kick+(side===1 ? PI : 0)
-    const rotation = -.142+.022*free+side*(.04+.015*free)+sin(beat+.17*sin(beat*2))*(.095+.025*free)*speed
-    const knee = .06+speed*((.19+.01*free)*sin(beat-.85)-.05)
+    const rotation = angle-.072+side*.035+sin(beat)*.084*speed
+    const knee = .025+.145*speed*sin(beat-.94)
     g.save()
-    g.translate(-2,13-side*2+5*sin(PI*phase-.69)*(1-free))
+    g.translate(5,rise+4-side*5)
     g.rotate(PI+rotation)
     g.scale(1.115,1.28)
     // La flessione si distribuisce lungo il ginocchio senza tagliare la tibia.
-    let px = -10, py = 0
-    for (let i=0;i<45;i++) {
+    let px = -17, py = 0
+    for (let i=0;i<45;) {
+      const count = i===0 ? 17 : i===26 ? 8 : i<42 ? 3 : 1
       const f = clamp((px-91)/48)
       const angle = knee*f*f*(3-2*f)+clamp((px-193)/29)*(.27*sin(beat-1.6)*speed+.31)
       g.save()
       g.translate(px,py)
       g.rotate(angle)
-      const thickness = (.26+.74*clamp(i/10))*(1+.19*clamp((i-36)/6))
-      g.drawImage(art.nuoto,285+i*30.4,664,36,265,-.45,-25*thickness,7,50*thickness)
+      const thickness = (.87+.13*clamp(i/8))*(1+.19*clamp((i-36)/6))
+      g.drawImage(art.nuoto,285+i*30.4,664,30.4*count+6,265,-.5,-25*thickness,6*count+1.4,50*thickness)
       g.restore()
       if (i===44) {
         g.save()
@@ -300,8 +214,9 @@ function swimmer(r,x,y) {
         }
         g.restore()
       }
-      px += 6*cos(angle)
-      py += 6*sin(angle)
+      px += 6*count*cos(angle)
+      py += 6*count*sin(angle)
+      i += count
     }
     const foot = g.getTransform().transformPoint({x:px,y:py})
     kicks.push({tilt:rotation+knee,x:x-320+foot.x*710/swimmerLayer.width,y:y-312+foot.y*490/swimmerLayer.height,beat})
@@ -315,6 +230,7 @@ function swimmer(r,x,y) {
   g.fillStyle = '#9b411e'
   g.fillRect(-320,-87,318,260)
   g.globalAlpha = 1
+  if (!compact) {
   const footDepth = g.createLinearGradient(-235,0,-86,0)
   footDepth.addColorStop(0,'rgba(125,63,38,'+(.09+.02*free)+')')
   footDepth.addColorStop(1,'rgba(0,81,103,0)')
@@ -328,6 +244,7 @@ function swimmer(r,x,y) {
   g.globalAlpha = .06
   g.drawImage(light,-(r.x*53)%410-326,-5,900,165)
   g.restore()
+  } else g.restore()
   // Rifrazione sulle sole gambe, crescente con la profondità.
   g.save()
   g.globalCompositeOperation = 'source-atop'
@@ -337,6 +254,7 @@ function swimmer(r,x,y) {
   water.addColorStop(1,'rgba(72,183,199,.14)')
   g.fillStyle = water
   g.fillRect(-320,-8,348,186)
+  if (!compact) {
   g.globalCompositeOperation = 'destination-in'
   const immersion = g.createLinearGradient(0,-12,0,85)
   immersion.addColorStop(0,'white')
@@ -344,6 +262,7 @@ function swimmer(r,x,y) {
   immersion.addColorStop(1,'rgba(255,255,255,.94)')
   g.fillStyle = immersion
   g.fillRect(-320,-312,710,490)
+  }
 
   g.restore()
   if (!compact) {
@@ -356,7 +275,15 @@ function swimmer(r,x,y) {
     pool.restore()
   }
   arm(0)
-  line(118,-9,170,-19+free*13+twist*12,33,'#e49868')
+  // Il collo entra sia nel colletto sia sotto la mandibola, con ombra sulla nuca.
+  const neck = g.createLinearGradient(shoulder+21,height-28,shoulder+47,height+11)
+  neck.addColorStop(0,'#ffb17a')
+  neck.addColorStop(.47,'#d57f53')
+  neck.addColorStop(1,'#773c30')
+  g.save()
+  g.lineCap='round'
+  line(shoulder+9,height,headX-12,headY+17,48,neck)
+  g.restore()
   if (twist>0 || free<1) {
     g.save()
     g.globalAlpha = clamp(twist+.9*(1-free))
@@ -368,7 +295,7 @@ function swimmer(r,x,y) {
     g.drawImage(art.nuoto,799,12,312,258,-76,-34,155,70)
     g.restore()
   }
-  const belt = torso(free,roll,twist,sin(PI*phase-.69))
+  const belt = torso(free,roll,twist,hip,rise,angle)
   g.save()
   g.globalCompositeOperation = 'source-atop'
   const sun = g.createLinearGradient(60,-55+10*roll,75,38+10*roll)
@@ -387,9 +314,6 @@ function swimmer(r,x,y) {
   if (!compact) g.clearRect(0,0,710,490)
   g.save()
   g.translate(320,312)
-  g.translate(shoulder,height)
-  g.rotate(.203*overlap)
-  g.translate(-shoulder,-height)
   arm(1)
   g.globalCompositeOperation = 'source-atop'
   const volume = g.createRadialGradient(shoulder-7,height-4,2,shoulder,height,29)
@@ -414,20 +338,21 @@ function swimmer(r,x,y) {
   }
   g.save()
   g.translate(320,312)
-  const breath = clamp(.87+.61*cos(PI*(phase-1.48)))
   // Il viso completa la rotazione dopo le spalle.
-  const headTurn = free-.14*twist
+  const headTurn = free-.09*twist
   const pose = mix(1,5.55-1.33*breath,headTurn)
-  const dip = sin(PI*turn)*.45
   g.save()
-  g.imageSmoothingQuality = 'medium'
-  g.translate(194-3*free,-42+free*(18-13*breath)-dip*23+3.4*roll)
+  if (!compact) g.imageSmoothingQuality = 'medium'
+  g.translate(headX,headY)
   g.rotate((.03+.06*free)*sin(PI*phase-.28)+.008*(1-free)-.033*free+.123*free*breath)
-  g.scale(.986+.028*free,1+.027*free)
+  g.scale(.96,.96)
   // 61 pose registrate su occhialini, bocca e cuffia, dieci passaggi per intervallo.
   const frame = (pose-1)*10
   const index = Math.round(frame)
   // Luce e gocce restano identiche finché non cambiano posa e rotazione.
+  if (compact) {
+    g.drawImage(art.rotazione,(index%8)*288,Math.floor(index/8)*288,288,288,-96,-96,192,192)
+  } else {
   if (index !== lastPortrait || free !== lastGloss) {
     lastPortrait = index
     lastGloss = free
@@ -489,6 +414,7 @@ function swimmer(r,x,y) {
     g = body
   }
   g.drawImage(portraitLayer.canvas,-96,-96,192,192)
+  }
   g.restore()
   return {recovering,kicks,...belt}
 }
@@ -678,7 +604,7 @@ function spray(x,y,power,t,spread=1) {
   if (power < .01) return
   g.beginPath()
   g.fillStyle = 'rgba(242,255,255,'+.77*clamp(power)+')'
-  for (let i=0;i<88;i+=compact?3:1) {
+  for (let i=0;i<88;i+=compact?5:1) {
     const age = (t*(2.45+.4*cos(i*83))+i*i*.618)%1
     const h = (5+64*(1+sin(i*86))**2/4)*power
     const px = x-age*(42+93*cos(i*4))*spread
@@ -691,9 +617,13 @@ function spray(x,y,power,t,spread=1) {
 }
 
 function scene() {
+  function foam(left,base,width,height,opacity) {
+    g.globalAlpha = clamp(opacity)
+    g.drawImage(art.softFoam,left,base-height*.72,width,height)
+  }
   const r = race
   const t = r.time
-  const x = 837+12*r.v*(1-clamp(r.x-24))
+  const x = 837+9*r.glide*(1-clamp(r.x-24))
   const y = 451+4*sin(3*t)
   const gap = r.x-r.board
   const tension = clamp((gap-1.56)/.21)
@@ -766,7 +696,7 @@ function scene() {
   // Riflessi spezzati delle luci e dei larici sull'acqua.
   g.save()
   g.globalCompositeOperation = 'screen'
-  for (const center of [nose-8,x+263]) {
+  if (!compact) for (const center of [nose-8,x+263]) {
     const left = center
     const gold = g.createRadialGradient(left,445,0,left,445,150)
     gold.addColorStop(0,'rgba(255,134,38,.23)')
@@ -803,7 +733,7 @@ function scene() {
   g.clearRect(0,0,710,490)
   g.save()
   g.translate(320,312)
-  const wake = clamp(r.v*1.5)
+  const wake = clamp(r.glide*1.5)
   g = pool
   g.save()
   foam(x-444+15*sin(t*8),466,222,102+36*sin(r.kick),wake*.42)
@@ -833,7 +763,7 @@ function scene() {
   g.drawImage(swimmerLayer,x-320,y-312,710,490)
   kitten(r,nose,deck)
   const crawl = r.free?1-r.turn/turnDuration:r.turn/turnDuration
-  const slack = (1-tension)*(1-clamp(r.v*2))*35+1+(1-crawl)*(37+5*sin(5*t))+crawl*(49+10*r.pull+5*sin(6*t))
+  const slack = (1-tension)*(1-clamp(r.glide*2))*35+1+(1-crawl)*(37+5*sin(5*t))+crawl*(49+10*r.pull+5*sin(6*t))
   // Il filo tocca la superficie al centro. La sua ombra si avvicina al punto di contatto.
   const ringX = x+beltX
   const ringY = y+beltY
@@ -845,7 +775,7 @@ function scene() {
     g.strokeStyle = color
     g.stroke()
   }
-  for (let width=21;width>=5;width-=2) {
+  for (let width=compact?10:21;width>=5;width-=compact?6:2) {
     cord(7,width,'rgba(0,38,61,.067)')
   }
   cord(1,7,'#774515')
@@ -856,6 +786,37 @@ function scene() {
   g.setLineDash([])
   line(ringX-6,ringY-2,ringX-4,ringY+3,4,"#ffe586")
 
+  if (compact) {
+    // Conserva l'arco e i punti di contatto, riutilizzando i riflessi già isolati.
+    g.save()
+    if (recovering && recovering.y < -18) {
+      const h=-recovering.y
+      for(let j=0;j<20;j++){
+        const a=(j/20+t*1.35)%1
+        g.save()
+        g.translate(x+recovering.x-254*a,y-h+(h+5)*a*a+9*sin(j*91+5*t))
+        g.rotate(-Math.atan2(2*h*a,254))
+        g.globalAlpha=wake*clamp((h-18)/42)*sin(PI*a)*.95
+        g.drawImage(ripples[j%8],-36,-15,72,30+17*cos(j*71))
+        g.restore()
+      }
+    }
+    for (const foot of kicks) {
+      g.globalAlpha=wake*.87
+      for (let j=0;j<7;j++){
+        const a=(j/7+t*1.57)%1
+        g.drawImage(ripples[j],foot.x+78-207*a,foot.y-32-26*sin(PI*a)*cos(j*77),118,48+26*cos(j*25))
+      }
+      spray(foot.x,foot.y,wake,t+foot.beat*.01)
+    }
+    g.globalAlpha=crawl*wake*.85
+    for (let j=0;j<4;j++) g.drawImage(ripples[j],x+78+39*j,450+4*cos(11*t+j*9),103,30)
+    g.restore()
+    foam(nose-260,477,298,48,r.drift*.84)
+    foam(x-326,488,196,57,wake*.62)
+    foam(x+146,471,177,23,wake*.52)
+    g.globalAlpha=1
+  } else {
   if (recovering && recovering.y < -18 && wake) {
     // Le gocce lasciano le dita e ricadono nella scia della bracciata.
     const h = -recovering.y
@@ -954,10 +915,7 @@ function scene() {
   }
   g.save()
 
-  function foam(left,base,width,height,opacity) {
-    g.globalAlpha = clamp(opacity)
-    g.drawImage(art.softFoam,left,base-height*.72,width,height)
-  }
+
   foam(nose-410,485,230,106+12*sin(t*11),r.drift)
   foam(nose-270,493,310,38+9*sin(t*9),.77*r.drift)
   foam(x-281,473,212,32+7*sin(r.kick),wake*.23)
@@ -1239,6 +1197,7 @@ function scene() {
     foam(x+245,469,142,47,wake*(1-exit)*.47)
   }
   g.restore()
+  }
   spray(nose-248,483,r.drift*.95,t,1.35)
   spray(nose-18,485,r.drift*.36,t)
   spray(x-315,462,wake*(1.14+.45*sin(r.kick)),t,1.18)
@@ -1277,7 +1236,7 @@ let accumulator = 0
 function frame(now) {
   // Una sequenza prolungata di fotogrammi lenti attiva la modalità leggera.
   if (!compact && previous && !document.hidden) {
-    slowFrames = now-previous>35 ? slowFrames+1 : Math.max(0,slowFrames-2)
+    slowFrames = Math.max(0,slowFrames+Math.min(3,(now-previous-22)/10))
     if (slowFrames>=18) {
       compact = true
       resize()

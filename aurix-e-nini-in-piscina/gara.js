@@ -66,7 +66,7 @@ let race
 function reset() {
   race = {state:'ready', time:0, elapsed:0, x:0, v:0, board:-1.64, drift:0,
     streak:0,longest:0,perfect:0,hits:0,boosts:0,boost:0,until:0,
-    free:false, pending:false, phase:0, used:-1, arm:0, cycle:.64, kick:0, pull:0, swing:0, turn:0}
+    free:false, pending:false, phase:0, used:-1, arm:0, cycle:.64, pace:0, glide:0, touch:null, kick:0, pull:0, swing:0, turn:0}
   $('aside').hidden = false
   $('h1').textContent = 'Aurix e Nini in piscina'
   $('#message').textContent = 'Spazio o tocco sulla barra. Punta al centro dorato!'
@@ -209,13 +209,20 @@ function step(dt) {
     }
   }
   r.boost = Math.max(0,r.boost-dt)
-  // La bracciata già iniziata prosegue anche se arriva un altro impulso.
-  const remaining = r.arm-r.cycle
-  if (remaining > 0) {
-    const rate = (1+Math.max(0,remaining-1)*2)/(r.free ? .69 : .88)
-    r.cycle += Math.min(remaining,rate*dt)
+  // Lo slancio del busto e la velocità angolare non cambiano di colpo al comando.
+  r.glide += (r.v-r.glide)*(1-Math.exp(-dt*8))
+  const remaining = Math.max(0,r.arm+.64-r.cycle)
+  const target = Math.min(1.38,remaining*4,1+.65*(remaining-.64))/(r.free ? .7 : .9)
+  r.pace += (target-r.pace)*(1-Math.exp(-dt*14))
+  if (r.touch) {
+    // Allunga il braccio più vicino alla presa senza cambiare modello al bordo.
+    const u = Math.min(1,(r.x-r.touch.x)/(25-r.touch.x))
+    r.cycle = r.touch.start+(r.touch.end-r.touch.start)*u*u*(3-2*u)
+  } else {
+    r.cycle += Math.min(remaining,r.pace*dt)
+    if (r.x>=24.08) r.touch={start:r.cycle,end:Math.ceil(r.cycle),x:r.x}
   }
-  r.kick += dt*(4+Math.min(1,r.v)*13)
+  r.kick += dt*(3+Math.min(1,r.glide)*9)
   r.pull += (Math.min(1,Math.max(0,(r.x-r.board-1.56)/.21))-r.pull)*dt*7
   r.turn = Math.max(0,r.turn-dt)
   r.swing = Math.max(0,r.swing-dt/(r.free ? .6 : .78))
@@ -226,6 +233,7 @@ function step(dt) {
     r.x += (r.v+.86*Math.sin(Math.PI*r.boost/.65))*dt
     if (r.x >= 25) {
       r.x = 25
+      if (r.touch) r.cycle = r.touch.end
       finish()
     }
   }
