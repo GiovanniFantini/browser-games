@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="it">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Aurix e Nini in piscina</title>
+<link rel="icon" href="rondine.svg">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#062733;color:white;display:grid;place-items:center;height:100dvh;font:700 2vw 'Segoe UI',sans-serif}
+main{width:min(100vw,177.778dvh);aspect-ratio:16/9;position:relative;container-type:inline-size;overflow:hidden;user-select:none;touch-action:manipulation}
+canvas{width:100%;height:100%}
+section,button,aside{position:absolute;background:#062e3dec;border:1px solid #fff5;border-radius:1.15cqw;padding:.8cqw 1.35cqw;box-shadow:0 .25cqw .65cqw #002a3833;font:700 1.36cqw 'Segoe UI',sans-serif;color:white}
+section{top:1.5cqw;font-size:2cqw;line-height:1.25;font-variant-numeric:tabular-nums}
+small{display:block;font-size:1.08cqw;letter-spacing:.08em;text-transform:uppercase}
+#distance{left:1.5%;min-width:13cqw}
+#time{right:1.5%;text-align:right}
+#progress{height:.3cqw;background:#ffffff45;margin-top:.45cqw;border-radius:1em;overflow:hidden}
+#progress i{display:block;background:#ff8665;height:100%;width:0}
+button{bottom:1.3cqw;cursor:pointer}
+button:hover,button:focus-visible{background:#115366}
+button:active{transform:translateY(2px)}
+#pause{left:1.5%}
+#change{right:1.5%}
+kbd{border:1px solid #fffa;border-radius:.6em;font:700 1.1cqw 'Segoe UI';padding:.08em .7em;margin-right:.55em}
+#stroke{left:30%;width:40%;padding-top:3.9cqw;background:transparent;border:none;box-shadow:none;padding-bottom:0}
+#stroke span{background:#062e3deb;border-radius:2em;padding:.6cqw 1.4cqw;display:inline-block}
+#track{position:absolute;top:.35cqw;left:5%;width:90%;height:2.55cqw;border:.16cqw solid white;border-radius:2em;background:linear-gradient(90deg,#063343eb var(--edge),#ff8064 var(--edge) calc(100% - var(--edge)),#063343eb 0);box-shadow:0 .2cqw .6cqw #002f44aa}
+#marker{position:absolute;height:170%;width:2.4%;left:50%;top:-35%;background:white;border-radius:1em;box-shadow:0 0 .25cqw #032538;transform:translateX(-50%)}
+aside{top:10%;left:50%;transform:translateX(-50%);text-align:center;padding:1.1cqw 2cqw;white-space:nowrap}
+h1{font-size:2.25cqw;margin:0 0 .3cqw}
+aside button{position:static;background:#ff8968;color:#082c3a;margin:.8cqw .3cqw 0}
+aside button:hover{background:#ffb39e}
+[hidden]{display:none!important}
+#track::before{content:"";position:absolute;inset:0 42%;background:#ffcf53;border-inline:.16cqw solid #fff4bc}
+#series{left:50%;transform:translateX(-50%);text-align:center;min-width:16cqw}
+#chain{color:#ffdc81;font-size:1.75cqw}
+#score{letter-spacing:.025em;text-transform:none;font-size:1.22cqw}
+#series.charged{background:#894719;border-color:#ffe098}
+#cue{position:absolute;left:50%;bottom:8.2cqw;transform:translateX(-50%);border-radius:1em;padding:.35cqw 1.2cqw;color:#082c3a;background:#a0f4e3;box-shadow:0 .2cqw .6cqw #00334b66;font-size:1.55cqw;white-space:nowrap;pointer-events:none}
+#cue[data-kind=gold],#cue[data-kind=bonus]{background:#ffdf78}
+#cue[data-kind=miss]{background:#ffb197}
+aside{top:2.6%;background:linear-gradient(145deg,#063847fa,#042533f5);padding:.8cqw 1.6cqw;border-color:#ffffff70}
+h1{color:#ffdf90;font-size:2cqw}
+#medals{display:flex;justify-content:center;gap:.65cqw;margin:.63cqw 0}
+#medals span{font-size:1.18cqw;color:white;padding:.23cqw .75cqw;border-radius:1em;background:#ffffff16;border:1px solid #ffffff50}
+#medals .won{background:#ffdb78;color:#05303e;border-color:#fff1b7}
+#detail{color:#b6ecec;font-size:1.2cqw}
+aside button{margin-top:.55cqw;padding:.55cqw 1.3cqw}
+</style>
+<main>
+<canvas width="1280" height="720" aria-label="Aurora traina Nina nella piscina del Bosco dei Larici"></canvas>
+<section id="distance"><small id="styleName">Dorso</small><span id="meters">0 / 25 m</span><div id="progress"><i></i></div></section>
+<section id="time"><small>Tempo</small><span id="timer">00:00.00</span></section>
+<section id="series" hidden><div id="chain"></div><small id="score"></small></section>
+<div id="cue" hidden></div>
+<button id="pause" aria-label="Pausa">Ⅱ</button>
+<button id="change"><kbd>C</kbd>Cambia stile</button>
+<button id="stroke"><div id="track"><i id="marker"></i></div><span><kbd>SPAZIO</kbd>Bracciata</span></button>
+<aside><h1>Aurix e Nini in piscina</h1><div id="message">Premi Spazio nella fascia corallo per partire</div>
+<div id="medals"><span></span><span></span><span></span></div>
+<div id="detail"></div>
+<button id="resume" hidden>Riprendi</button><button id="restart" hidden>Ricomincia</button></aside>
+</main>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+<filter id="dettaglio" color-interpolation-filters="sRGB">
+<feMorphology in="SourceAlpha" operator="erode" radius="2" result="interno"/>
+<feConvolveMatrix in="SourceGraphic" order="3" kernelMatrix="0 -0.65 0 -0.65 3.6 -0.65 0 -0.65 0" preserveAlpha="true" result="nitido"/>
+<feComposite in="nitido" in2="interno" operator="in" result="centro"/>
+<feComposite in="centro" in2="SourceGraphic" operator="over"/>
+</filter>
+<filter id="creste" color-interpolation-filters="sRGB">
+<feComponentTransfer><feFuncA type="linear" slope="3.3" intercept="-0.6"/></feComponentTransfer>
+</filter>
+<filter id="spuma" color-interpolation-filters="sRGB">
+<feColorMatrix type="matrix" values="0 0 0 0 0.95  0 0 0 0 1  0 0 0 0 1  4 0 2 0 -4.64"/>
+</filter>
+</svg>
+<script src="gara.js"></script>
+<script src="scena.js"></script>
+</html>
