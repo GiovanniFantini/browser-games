@@ -66,7 +66,7 @@ let race
 function reset() {
   race = {state:'ready', time:0, elapsed:0, x:0, v:0, board:-1.64, drift:0,
     streak:0,longest:0,perfect:0,hits:0,boosts:0,boost:0,until:0,
-    free:false, pending:false, phase:0, used:-1, arm:0, cycle:.64, pace:0, glide:0, touch:null, kick:0, pull:0, swing:0, turn:0}
+    free:false, pending:false, phase:0, used:-1, arm:0, cycle:0, pace:0, glide:0, touch:null, kickPower:0, kick:0, pull:0, swing:0, turn:0}
   $('aside').hidden = false
   $('h1').textContent = 'Aurix e Nini in piscina'
   $('#message').textContent = 'Spazio o tocco sulla barra. Punta al centro dorato!'
@@ -211,18 +211,34 @@ function step(dt) {
   r.boost = Math.max(0,r.boost-dt)
   // Lo slancio del busto e la velocità angolare non cambiano di colpo al comando.
   r.glide += (r.v-r.glide)*(1-Math.exp(-dt*8))
-  const remaining = Math.max(0,r.arm+.64-r.cycle)
-  const target = Math.min(1.38,remaining*4,1+.65*(remaining-.64))/(r.free ? .7 : .9)
-  r.pace += (target-r.pace)*(1-Math.exp(-dt*14))
-  if (r.touch) {
-    // Allunga il braccio più vicino alla presa senza cambiare modello al bordo.
-    const u = Math.min(1,(r.x-r.touch.x)/(25-r.touch.x))
-    r.cycle = r.touch.start+(r.touch.end-r.touch.start)*u*u*(3-2*u)
-  } else {
-    r.cycle += Math.min(remaining,r.pace*dt)
-    if (r.x>=24.08) r.touch={start:r.cycle,end:Math.ceil(r.cycle),x:r.x}
+  // La nuotata prosegue anche tra due comandi. Se manca la spinta,
+  // completa il recupero e scivola con la mano distesa sul pelo dell'acqua.
+  const blend = r.turn/turnDuration
+  const crawl = r.free ? 1-blend : blend
+  const frequency = 1/(.9-.2*crawl)
+  const moving = Math.min(1,r.glide/.27)
+  // Solo a spinta esaurita termina l'ultima bracciata in posizione di scivolamento.
+  const coast = r.v===0
+  const rest = Math.ceil(r.cycle)-r.cycle
+  const target = coast ? frequency*Math.min(1,rest*8) : frequency
+  r.pace += (target-r.pace)*(1-Math.exp(-dt*12))
+  if (!r.touch && r.x>=24.35) {
+    r.touch={end:Math.ceil(r.cycle),x:r.x}
   }
-  r.kick += dt*(3+Math.min(1,r.glide)*9)
+  let settle = 0
+  if (r.touch) {
+    const u = Math.min(1,(r.x-r.touch.x)/(25-r.touch.x))
+    settle = u*u*(3-2*u)
+    // Niente frenata con la mano in aria. Solo l'ultimo tratto si distende.
+    const left = r.touch.end-r.cycle
+    const toWall = (r.v+.86*Math.sin(Math.PI*r.boost/.65))*left/Math.max(.01,25-r.x)
+    const reachRate = Math.max(frequency*Math.min(1,left*10),toWall)
+    r.cycle += Math.min(left,reachRate*dt)
+  } else {
+    r.cycle += coast ? Math.min(rest,r.pace*dt) : r.pace*dt
+  }
+  r.kickPower = moving*(1-settle)
+  r.kick = 3*Math.PI*r.cycle
   r.pull += (Math.min(1,Math.max(0,(r.x-r.board-1.56)/.21))-r.pull)*dt*7
   r.turn = Math.max(0,r.turn-dt)
   r.swing = Math.max(0,r.swing-dt/(r.free ? .6 : .78))
@@ -234,6 +250,7 @@ function step(dt) {
     if (r.x >= 25) {
       r.x = 25
       if (r.touch) r.cycle = r.touch.end
+      r.kickPower = 0
       finish()
     }
   }
@@ -249,19 +266,25 @@ function step(dt) {
   r.board = Math.max(r.board,r.x-1.94)
 }
 
+const ui = Object.fromEntries(['series','cue','chain','score','timer','meters','progress i','styleName','track','marker'].map(id=>[id,$('#'+id)]))
+function label(el,value) {
+  if (el.textContent!==value) el.textContent=value
+}
 function hud() {
   const r = race
   const active = r.state==='running'
-  $('#series').hidden = !active
-  $('#cue').hidden = !active || r.time>=r.until
-  $('#chain').textContent = r.boost>0 ? 'Scatto!' : 'Nina  '+(r.streak%4)+'/4'
-  $('#score').textContent = 'Serie '+r.streak+'  ·  Perfette '+r.perfect
-  $('#series').classList.toggle('charged',r.boost>0)
-  $('#timer').textContent = clock(r.elapsed)
-  $('#meters').textContent = Math.floor(r.x)+' / 25 m'
-  $('#progress i').style.width = r.x*4+'%'
-  $('#styleName').textContent = (r.free?'Stile libero':'Dorso')+(r.pending?' ↻':'')
-  $('#track').style.setProperty('--edge',r.free?'33%':'28%')
-  $('#marker').style.left = (1-Math.abs(r.phase%2-1))*100+'%'
-  $('#marker').style.background = r.used === Math.floor(r.phase) ? '#ffda78' : 'white'
+  const hideCue = !active || r.time>=r.until
+  if (ui.series.hidden===active) ui.series.hidden=!active
+  if (ui.cue.hidden!==hideCue) ui.cue.hidden=hideCue
+  label(ui.chain,r.boost>0 ? 'Scatto!' : 'Nina  '+(r.streak%4)+'/4')
+  label(ui.score,'Serie '+r.streak+'  ·  Perfette '+r.perfect)
+  ui.series.classList.toggle('charged',r.boost>0)
+  label(ui.timer,clock(r.elapsed))
+  label(ui.meters,Math.floor(r.x)+' / 25 m')
+  ui['progress i'].style.width = (r.x*4).toFixed(2)+'%'
+  label(ui.styleName,(r.free?'Stile libero':'Dorso')+(r.pending?' ↻':''))
+  const edge=r.free?'33%':'28%'
+  if(ui.track.style.getPropertyValue('--edge')!==edge)ui.track.style.setProperty('--edge',edge)
+  ui.marker.style.transform = 'translateX('+((.5-Math.abs(r.phase%2-1))*100/.024-50)+'%)'
+  ui.marker.style.background = r.used === Math.floor(r.phase) ? '#ffda78' : 'white'
 }

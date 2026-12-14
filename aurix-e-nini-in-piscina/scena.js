@@ -1,35 +1,22 @@
 const canvas = $('canvas')
 const pool = canvas.getContext('2d',{alpha:false})
-let compact = false
-let slowFrames = 0
 let g = pool
 const swimmerLayer = document.createElement('canvas')
 const body = swimmerLayer.getContext('2d')
-const nearArm = document.createElement('canvas').getContext('2d')
-const portraitLayer = document.createElement('canvas').getContext('2d')
-portraitLayer.canvas.width = portraitLayer.canvas.height = 288
-portraitLayer.setTransform(1.5,0,0,1.5,144,144)
-portraitLayer.lineCap = 'round'
-let lastPortrait = -1
-let lastGloss = -1
-const light = document.createElement('canvas')
-const golden = document.createElement('canvas')
-function resize() {
-  const scale = compact ? .75 : Math.min(1.5,Math.max(1,canvas.clientWidth*devicePixelRatio/1280))
+// La dimensione interna resta invariata durante la vasca. La pagina adatta
+// il canvas alla finestra senza riallocare i due livelli a metà bracciata.
+function setupCanvas() {
+  const scale = .75
   canvas.width = Math.round(1280*scale)
   canvas.height = Math.round(720*scale)
   swimmerLayer.width = Math.ceil(710*scale)
   swimmerLayer.height = Math.ceil(490*scale)
-  nearArm.canvas.width = swimmerLayer.width
-  nearArm.canvas.height = swimmerLayer.height
-  nearArm.scale(scale,scale)
   body.scale(scale,scale)
   body.lineCap = 'round'
   g.scale(scale,scale)
   g.lineCap = 'round'
 }
-resize()
-window.addEventListener('resize',resize)
+setupCanvas()
 const art = {}
 const {sin,cos,PI} = Math
 const clamp = x => Math.max(0,Math.min(1,x))
@@ -56,13 +43,13 @@ function torso(free,roll,twist,hip,rise,angle) {
   g.beginPath()
   g.moveTo(6,-25)
   g.bezierCurveTo(-48,-24,-48,32,3,33)
-  g.quadraticCurveTo(84,50,170,41)
-  g.lineTo(178,-38)
-  g.quadraticCurveTo(54,-34,6,-25)
+  g.quadraticCurveTo(84,40+6*roll,170,39+7*roll)
+  g.lineTo(178,-39-7*roll)
+  g.quadraticCurveTo(54,-37-4*roll,6,-25)
   g.closePath()
   g.clip()
-  const rotation = .73*Math.tanh(1.7*((free-.5)*1.45+.43*roll+.31*twist))
-  const depth = 1.02+.19*twist+.095*roll
+  const rotation = .72*Math.tanh(1.6*((free-.5)*1.47+(.62+.31*free)*roll+.17*twist))
+  const depth = 1.13+.045*twist+.07*roll-.15*free*roll*roll
   for (let i=0;i<20;i++) {
     const y = i/10-1
     const next = y+.1
@@ -86,36 +73,70 @@ function torso(free,roll,twist,hip,rise,angle) {
 // Angoli assoluti di omero e avambraccio, scorcio dei due segmenti.
 // I valori oltre 360° evitano inversioni fra due pose adiacenti.
 const crawlStroke = [
-  [180,180,1,1],[202,170,1,.95],[226,147,1,.88],[244,130,1,.78],
-  [261,102,1,.60],[291,56,1,.67],[321,16,1,.90],[345,3,1,.99],
-  [360,0,1,1],[362,3,1,1],[369,18,1,.96],[387,52,.91,.86],
-  [419,97,.82,.8],[461,136,.78,.86],[502,158,.86,.92],[525,170,.97,.99]
+  [180,180,1,1],[204,165,1,.97],[226,147,1,.90],[239,135,1,.85],
+  [249,117,1,.70],[282,41,1,.72],[316,14,1,.90],[343,6,1,.98],
+  [360,3,1,1],[365,10,1,.99],[379,29,.97,.94],[406,61,.89,.86],
+  [444,98,.85,.82],[480,127,.88,.88],[508,151,.95,.94],[526,169,1,.99]
 ]
 const backStroke = [
-  [180,180,1,1],[200,208,1,1],[221,234,1,1],[242,258,1,1],
-  [264,281,1,1],[286,303,1,1],[311,325,1,1],[337,346,1,1],
-  [360,360,1,1],[377,382,.97,.98],[404,411,.85,.85],[441,441,.72,.68],
-  [479,465,.74,.66],[505,489,.83,.8],[519,508,.95,.94],[530,524,1,1]
+  [180,180,1,1],[199,206,1,1],[220,230,1,1],[242,254,1,1],
+  [264,277,1,1],[287,301,1,1],[311,324,1,1],[336,343,1,1],
+  [360,360,1,1],[390,371,.99,.98],[429,384,.93,.95],[465,396,.89,.93],
+  [499,418,.90,.92],[522,452,.93,.93],[529,492,.96,.96],[533,522,1,.99]
 ]
-function sampleArm(keys,u) {
-  const pos = u*8
-  const i = Math.floor(pos)
-  const t = pos-i
-  return keys[i%16].map((_,axis)=>{
-    const at = j=>keys[(j+16)%16][axis]+(axis<2 && (keys===backStroke || axis===0) ? 360*Math.floor(j/16) : 0)
-    const a=at(i-1), b=at(i), c=at(i+1), d=at(i+2)
-    return b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
-  })
+// Due tabelle periodiche in radianti. Nessuna costruzione di pose a ogni frame.
+function bakeStroke(keys) {
+  const values = new Float32Array(4*512)
+  for(let f=0;f<512;f++){
+    const i=f>>5, t=(f%32)/32
+    for(let axis=0;axis<4;axis++){
+      const at = j=>keys[(j+16)%16][axis]+(axis<2 && (keys===backStroke || axis===0) ? 360*Math.floor(j/16) : 0)
+      const a=at(i-1), b=at(i), c=at(i+1), d=at(i+2)
+      const value=b+.5*t*(c-a+t*(2*a-5*b+4*c-d+t*(3*(b-c)+d-a)))
+      values[4*f+axis]=axis<2 ? value*PI/180 : value
+    }
+  }
+  return values
 }
-
-// Stessa manica lungo tutto il gesto. Le fasce si sovrappongono sul gomito.
+const backPath=bakeStroke(backStroke), crawlPath=bakeStroke(crawlStroke)
+function sample(path,f,axis) {
+  const i=Math.floor(f), next=i+1
+  let end=path[(next%512)*4+axis]
+  if(next===512 && (axis===0 || (axis===1 && path===backPath))) end+=2*PI
+  return mix(path[i*4+axis],end,f-i)
+}
+// Campiona la sola curva del tessuto. Spalla, gomito e polso rimangono continui.
+function prepareSleeves(){
+  art.elbows=document.createElement('canvas')
+  art.elbows.width=17*60
+  art.elbows.height=16*60
+  g=art.elbows.getContext('2d')
+  for(let i=0;i<=256;i++){
+    g.setTransform(.75,0,0,.75,(i%17)*60+30,Math.floor(i/17)*60+30)
+    sleeve((i-128)*PI/128,23)
+  }
+  g=pool
+}
+function sleeve(bend,radius) {
+  const bx=cos(bend), by=sin(bend)
+  const count=8+Math.ceil(5*Math.abs(bend))
+  for(let i=0;i<=count;i++){
+    const t=i/count, k=1-t
+    g.save()
+    g.translate(-23*k*k+radius*t*t*bx,radius*t*t*by)
+    g.rotate(Math.atan2(radius*t*by,23*k+radius*t*bx))
+    g.drawImage(art.nuoto,620+170*t,403,46,244,-3.6,-26,7.2,52)
+    g.restore()
+  }
+}
 function drawArm(u,free,sx,sy) {
-  const back=sampleArm(backStroke,u), crawl=sampleArm(crawlStroke,u)
-  const upper=mix(back[0],crawl[0],free)*PI/180
-  // Interpola le proiezioni, evitando un giro inverso durante il cambio.
-  const dx=mix(cos(back[1]*PI/180)*back[3],cos(crawl[1]*PI/180)*crawl[3],free)
-  const dy=mix(sin(back[1]*PI/180)*back[3],sin(crawl[1]*PI/180)*crawl[3],free)
-  const length=100*mix(back[2],crawl[2],free)
+  const f=u*256
+  const upper=mix(sample(backPath,f,0),sample(crawlPath,f,0),free)
+  const ba=sample(backPath,f,1), ca=sample(crawlPath,f,1)
+  const bl=sample(backPath,f,3), cl=sample(crawlPath,f,3)
+  const dx=mix(cos(ba)*bl,cos(ca)*cl,free)
+  const dy=mix(sin(ba)*bl,sin(ca)*cl,free)
+  const length=100*mix(sample(backPath,f,2),sample(crawlPath,f,2),free)
   const ex=sx+length*cos(upper), ey=sy+length*sin(upper)
   const fore=Math.atan2(dy,dx)
   const span=Math.max(9,136*Math.hypot(dx,dy))
@@ -123,50 +144,62 @@ function drawArm(u,free,sx,sy) {
   g.save()
   g.translate(sx,sy)
   g.rotate(upper)
-  g.drawImage(art.nuoto,45,403,662,244,-16,-26,length+10,52)
+  g.drawImage(art.nuoto,45,403,662,244,-16,-26,length-1,52)
   g.restore()
   g.save()
   g.translate(ex,ey)
-  // Le due parti della manica ruotano sullo stesso perno.
+  // La manica segue la tangente di una curva quadratica fra i due segmenti.
+  // Il bordo esterno percorre più strada quando il gomito si chiude.
   g.rotate(upper)
-  const steps=compact?7:10
-  for(let i=0;i<=steps;i++){
-    const a=i/steps
-    g.save()
-    g.translate(-16*(1-a)**2+16*a*a*cos(bend),16*a*a*sin(bend))
-    g.rotate(a*bend)
-    g.drawImage(art.nuoto,640+120*a,403,64,244,-5,-26,10,52)
-    g.restore()
+  const radius=Math.min(23,span*.38)
+  if(radius===23){
+    const tile=Math.round((bend+PI)*128/PI)
+    g.drawImage(art.elbows,(tile%17)*60,Math.floor(tile/17)*60,60,60,-40,-40,80,80)
+  }else{
+    sleeve(bend,radius)
   }
   g.rotate(bend)
-  g.drawImage(art.nuoto,754,403,892,244,5,-26,span-5,52)
+  // Il polso resta morbido mentre il gomito alto scavalca la spalla.
+  const drop=free*clamp(1-Math.abs(u-.61)/.29)
+  const hand=Math.min(span*.45,48)
+  const start=Math.min(radius-2,span-hand-4)
+  g.drawImage(art.nuoto,800,403,400,244,start,-26,span-hand-start+2,52)
+  g.translate(span-hand,0)
+  g.rotate(drop*.59)
+  g.drawImage(art.nuoto,1128,403,518,244,-12,-26,hand+12,52)
   g.restore()
-  return {x:ex+136*dx,y:ey+136*dy}
+  return {x:ex+(span-hand)*cos(fore)+hand*cos(fore+drop*.59),y:ey+(span-hand)*sin(fore)+hand*sin(fore+drop*.59)}
 }
 
+// Riutilizza i punti di contatto degli spruzzi evitando matrici DOM per ogni piede.
+const feetContacts=[{x:0,y:0,beat:0},{x:0,y:0,beat:0}]
 function swimmer(r,x,y) {
   const turn = clamp(r.turn/turnDuration)
   const progress = turn*turn*(3-2*turn)
   const free = r.free ? 1-progress : progress
   const phase = r.cycle
-  const speed = clamp(r.glide*1.35)
-  const roll = sin(PI*phase+.33)
+  const speed = r.kickPower
   const twist = sin(PI*turn)**2
-  const hip = sin(PI*phase-.69)
-  const rise = 6+2*free-2*roll+2*hip*(1-free)
-  const angle = -.052+.012*free+.022*roll-.012*hip*(1-free)-.033*twist
-  // Tutti i perni partono dall'asse del costume, compresi collo e bacino.
-  const shoulder = 115+3*cos(PI*phase)-5*free
-  const height = rise+shoulder*sin(angle)-4+4*roll
-  const breath = .5+.5*cos(PI*(phase-1.48))
-  const headX = shoulder+81+2*free
-  const headY = height-35+free*(13-15*breath)-4*twist
+  // Quando il braccio vicino recupera, la sua spalla sale e il bacino segue in ritardo.
+  const roll = sin(PI*phase)
+  const hip = sin(PI*phase-.54)
+  const rise = 7+2*free+2*hip
+  const angle = -.079-.015*free-(.047+.03*free)*roll*roll+.046*free*roll-.018*twist
+  const shoulder = 115+5*cos(PI*phase)-4*free
+  const height = rise+shoulder*sin(angle)
+  const breath = (.5+.5*cos(PI*(phase-1.43)))**1.25
+  const neckAngle = -.39+free*(.39-.40*breath)
+  // La cuffia è già inclinata nella posa originale. Fissa l'occipite
+  // all'estremità del collo e ruota il viso attorno a questo punto.
+  const headX = 121+55*cos(neckAngle)
+  const headY = height+55*sin(neckAngle)
+  const headPitch = .26*(neckAngle+.39)+.025*roll
   let recovering = null
   function arm(side) {
     const u=(phase+side)%2
-    const sx=shoulder+(side?1:-1)*3*roll
-    const sy=height+(side?1:-1)*(8+4*roll)
-    const depth = u>1 ? 1-.22*sin(PI*u)**2 : 1
+    const sx=shoulder+(side?1:-1)*5*cos(PI*phase)
+    const sy=height+(side?1:-1)*(3+(12+6*free)*roll)
+    const depth = u>1 ? 1-(.24+.22*free)*sin(PI*u)**2 : 1
     g.save()
     g.translate(sx,sy)
     g.scale(1,depth)
@@ -176,25 +209,26 @@ function swimmer(r,x,y) {
     if(u<1) recovering=tip
   }
   g.save()
-  const kicks = []
-  for (const side of [-1,1]) {
+  const kicks = feetContacts
+  for (let side=-1;side<=1;side+=2) {
     const beat = r.kick+(side===1 ? PI : 0)
-    const rotation = angle-.072+side*.035+sin(beat)*.084*speed
-    const knee = .025+.145*speed*sin(beat-.94)
+    const rotation = -.129+side*.027*speed+.081*sin(beat)*speed
+    const knee = .02+speed*(.18*sin(beat-1.4)-.025)
     g.save()
-    g.translate(5,rise+4-side*5)
+    const legX=4+side*3*hip, legY=rise+3-side*(2+3*hip)
+    g.translate(legX,legY)
     g.rotate(PI+rotation)
-    g.scale(1.115,1.28)
+    g.scale(1.14,1.14)
     // La flessione si distribuisce lungo il ginocchio senza tagliare la tibia.
     let px = -17, py = 0
     for (let i=0;i<45;) {
-      const count = i===0 ? 17 : i===26 ? 8 : i<42 ? 3 : 1
+      const count = i===0 ? 13 : i===28 ? 6 : i<42 ? 3 : 1
       const f = clamp((px-91)/48)
-      const angle = knee*f*f*(3-2*f)+clamp((px-193)/29)*(.27*sin(beat-1.6)*speed+.31)
+      const angle = knee*f*f*(3-2*f)+clamp((px-193)/29)*(.19*sin(beat-2.42)*speed+.16)
       g.save()
       g.translate(px,py)
       g.rotate(angle)
-      const thickness = (.87+.13*clamp(i/8))*(1+.19*clamp((i-36)/6))
+      const thickness = (1-.015*clamp(i/8))*(1+.19*clamp((i-36)/6))
       g.drawImage(art.nuoto,285+i*30.4,664,30.4*count+6,265,-.5,-25*thickness,6*count+1.4,50*thickness)
       g.restore()
       if (i===44) {
@@ -218,207 +252,61 @@ function swimmer(r,x,y) {
       py += 6*count*sin(angle)
       i += count
     }
-    const foot = g.getTransform().transformPoint({x:px,y:py})
-    kicks.push({tilt:rotation+knee,x:x-320+foot.x*710/swimmerLayer.width,y:y-312+foot.y*490/swimmerLayer.height,beat})
+    const foot=kicks[side===1?1:0]
+    const c=1.14*cos(rotation), d=1.14*sin(rotation)
+    foot.x=x+legX-px*c+py*d
+    foot.y=y+legY-px*d-py*c
+    foot.beat=beat
     g.restore()
   }
   g.restore()
-  g.save()
-  g.globalCompositeOperation = 'source-atop'
-  // Rinforza i profili anche quando le caviglie si sovrappongono.
-  g.globalAlpha = .14*(1-free)
-  g.fillStyle = '#9b411e'
-  g.fillRect(-320,-87,318,260)
-  g.globalAlpha = 1
-  if (!compact) {
-  const footDepth = g.createLinearGradient(-235,0,-86,0)
-  footDepth.addColorStop(0,'rgba(125,63,38,'+(.09+.02*free)+')')
-  footDepth.addColorStop(1,'rgba(0,81,103,0)')
-  g.fillStyle = footDepth
-  for (let j=-35;j<45;j+=4) {
-    g.globalAlpha = (j+35)/80
-    g.fillRect(-320,j,234,4)
-  }
-  g.globalAlpha = 1
-  g.fillRect(-320,45,234,133)
-  g.globalAlpha = .06
-  g.drawImage(light,-(r.x*53)%410-326,-5,900,165)
-  g.restore()
-  } else g.restore()
-  // Rifrazione sulle sole gambe, crescente con la profondità.
-  g.save()
-  g.globalCompositeOperation = 'source-atop'
-  const water = g.createLinearGradient(0,-6,0,102)
-  water.addColorStop(0,'rgba(61,188,198,0)')
-  water.addColorStop(.42,'rgba(91,199,208,.10)')
-  water.addColorStop(1,'rgba(72,183,199,.14)')
-  g.fillStyle = water
-  g.fillRect(-320,-8,348,186)
-  if (!compact) {
-  g.globalCompositeOperation = 'destination-in'
-  const immersion = g.createLinearGradient(0,-12,0,85)
-  immersion.addColorStop(0,'white')
-  immersion.addColorStop(.4,'rgba(255,255,255,.98)')
-  immersion.addColorStop(1,'rgba(255,255,255,.94)')
-  g.fillStyle = immersion
-  g.fillRect(-320,-312,710,490)
-  }
-
-  g.restore()
-  if (!compact) {
-    pool.save()
-    pool.shadowColor = "rgba(0,39,62,.47)"
-    pool.shadowBlur = 14
-    pool.shadowOffsetY = 10
-    pool.globalAlpha = .35
-    pool.drawImage(swimmerLayer,x-320,y-312,710,490)
-    pool.restore()
-  }
   arm(0)
-  // Il collo entra sia nel colletto sia sotto la mandibola, con ombra sulla nuca.
-  const neck = g.createLinearGradient(shoulder+21,height-28,shoulder+47,height+11)
-  neck.addColorStop(0,'#ffb17a')
-  neck.addColorStop(.47,'#d57f53')
-  neck.addColorStop(1,'#773c30')
+  // Raccordo continuo dalla clavicola alla mandibola. Le estremità rimangono
+  // coperte dal colletto e dal viso anche nel punto di rollio massimo.
   g.save()
-  g.lineCap='round'
-  line(shoulder+9,height,headX-12,headY+17,48,neck)
+  g.translate(121,height)
+  g.rotate(neckAngle)
+  g.fillStyle = neckShade
+  g.beginPath()
+  g.moveTo(-14,-29)
+  g.bezierCurveTo(22,-29,26,-15,63,-22)
+  g.lineTo(66,22)
+  g.bezierCurveTo(32,13,17,28,-14,27)
+  g.fill()
   g.restore()
-  if (twist>0 || free<1) {
-    g.save()
-    g.globalAlpha = clamp(twist+.9*(1-free))
-    g.translate(79,6-4*twist)
-    g.rotate(-.27)
-    g.beginPath()
-    g.ellipse(0,0,70,25,0,0,2*PI)
-    g.clip()
-    g.drawImage(art.nuoto,799,12,312,258,-76,-34,155,70)
-    g.restore()
-  }
   const belt = torso(free,roll,twist,hip,rise,angle)
-  g.save()
-  g.globalCompositeOperation = 'source-atop'
-  const sun = g.createLinearGradient(60,-55+10*roll,75,38+10*roll)
-  sun.addColorStop(0,'rgba(255,201,101,0)')
-  sun.addColorStop(.21,'rgba(255,201,101,.32)')
-  sun.addColorStop(.46,'rgba(254,195,120,0)')
-  sun.addColorStop(.79,'rgba(1,41,68,.32)')
-  sun.addColorStop(1,'rgba(1,41,68,0)')
-  g.fillStyle = sun
-  g.fillRect(-25,-312,735,490)
+  // Solo il recupero sul lato della camera passa davanti alla cuffia.
+  const nearPhase=(phase+1)%2
+  const front=free>.5 && nearPhase>.08 && nearPhase<1.37
+  if(!front) arm(1)
   g.restore()
-  const overlap = .5+.5*cos(PI*clamp(Math.abs(phase%2-1)*2.65))
-
-  g.restore()
-  if (!compact) g = nearArm
-  if (!compact) g.clearRect(0,0,710,490)
-  g.save()
-  g.translate(320,312)
-  arm(1)
-  g.globalCompositeOperation = 'source-atop'
-  const volume = g.createRadialGradient(shoulder-7,height-4,2,shoulder,height,29)
-  volume.addColorStop(0,'rgba(255,215,154,.30)')
-  volume.addColorStop(.58,'rgba(81,117,166,.12)')
-  volume.addColorStop(.8,'rgba(20,6,40,.35)')
-  volume.addColorStop(1,'rgba(30,8,47,0)')
-  g.fillStyle = volume
-  g.fillRect(shoulder-30,height-30,60,60)
-  g.restore()
-  if (!compact) {
-    g = body
-    g.save()
-    g.globalCompositeOperation = 'source-atop'
-    g.shadowColor = 'rgba(24,18,38,'+(.87-.57*overlap)+')'
-    g.shadowBlur = 5
-    g.shadowOffsetY = (9+30*overlap)*nearArm.canvas.width/710
-    g.shadowOffsetX = -4
-    g.drawImage(nearArm.canvas,0,0,710,490)
-    g.restore()
-    g.drawImage(nearArm.canvas,0,0,710,490)
-  }
   g.save()
   g.translate(320,312)
   // Il viso completa la rotazione dopo le spalle.
-  const headTurn = free-.09*twist
+  const headTurn = Math.max(0,free-.09*twist)
   const pose = mix(1,5.55-1.33*breath,headTurn)
   g.save()
-  if (!compact) g.imageSmoothingQuality = 'medium'
   g.translate(headX,headY)
-  g.rotate((.03+.06*free)*sin(PI*phase-.28)+.008*(1-free)-.033*free+.123*free*breath)
+  g.rotate(headPitch)
+  g.translate(16,-12-6*free)
   g.scale(.96,.96)
   // 61 pose registrate su occhialini, bocca e cuffia, dieci passaggi per intervallo.
   const frame = (pose-1)*10
   const index = Math.round(frame)
-  // Luce e gocce restano identiche finché non cambiano posa e rotazione.
-  if (compact) {
-    g.drawImage(art.rotazione,(index%8)*288,Math.floor(index/8)*288,288,288,-96,-96,192,192)
-  } else {
-  if (index !== lastPortrait || free !== lastGloss) {
-    lastPortrait = index
-    lastGloss = free
-    g = portraitLayer
-    g.clearRect(-96,-96,192,192)
-    g.drawImage(art.rotazione,(index%8)*288,Math.floor(index/8)*288,288,288,-96,-96,192,192)
-    g.globalCompositeOperation = 'source-atop'
-    const sunlight = g.createLinearGradient(-24,-62,21,63)
-    sunlight.addColorStop(0,'rgba(255,206,125,.53)')
-    sunlight.addColorStop(.38,'rgba(255,158,70,0)')
-    sunlight.addColorStop(1,'rgba(80,21,28,.14)')
-    g.fillStyle = sunlight
-    g.beginPath()
-    g.ellipse(6,0,73,66,.24,0,2*PI)
-    g.fill()
-    const shadeFace = g.createLinearGradient(-51,0,65,0)
-    shadeFace.addColorStop(0,'rgba(255,215,146,.09)')
-    shadeFace.addColorStop(.4,'rgba(170,64,39,0)')
-    shadeFace.addColorStop(1,'rgba(64,15,32,.27)')
-    g.fillStyle = shadeFace
-    g.fill()
-    const bounce = g.createRadialGradient(-32,31,2,-32,31,37)
-    bounce.addColorStop(0,'rgba(255,218,162,.26)')
-    bounce.addColorStop(1,'rgba(240,121,83,0)')
-    g.fillStyle = bounce
-    g.fill()
-    const cheek = g.createRadialGradient(-32,-42,27,-15,-19,94)
-    cheek.addColorStop(0,'rgba(255,195,100,0)')
-    cheek.addColorStop(.8,'rgba(98,35,23,.09)')
-    cheek.addColorStop(1,'rgba(74,21,32,.21)')
-    g.globalCompositeOperation = 'source-atop'
-    g.fillStyle = cheek
-    g.beginPath()
-    g.ellipse(6,0,73,66,.24,0,2*PI)
-    g.fill()
-    const gloss = g.createRadialGradient(-30,20,1,-29,19,23)
-    gloss.addColorStop(0,'rgba(255,235,185,'+.62*free+')')
-    gloss.addColorStop(1,'rgba(252,127,82,0)')
-    g.fillStyle = gloss
-    g.fillRect(-53,-6,48,50)
-    const blush = g.createRadialGradient(-18,24,1,-18,24,26)
-    blush.addColorStop(0,'rgba(240,78,34,.21)')
-    blush.addColorStop(1,'rgba(236,57,20,0)')
-    g.fillStyle = blush
-    g.fillRect(-47,-3,58,56)
-
-    // Gocce ancorate a cuffia e guance, con un riflesso sul lato illuminato.
-    for (let i=1;i<=86;i+=8) {
-      const radius = Math.sqrt(i/86)*65
-      const px = 10+radius*cos(i*2.4)
-      const py = radius*sin(i*2.4)
-      if (py>-18) continue
-      const size = .32+(i%6)*.18
-      line(px,py,px+.2,py+.5,size*1.65,'rgba(87,41,20,.36)')
-      line(px-.4,py-.4,px,py-.5,size,'rgba(255,244,208,.88)')
-    }
-
-    g.globalCompositeOperation = 'source-over'
-    g = body
-  }
-  g.drawImage(portraitLayer.canvas,-96,-96,192,192)
-  }
+  g.drawImage(art.rotazione,(index%8)*288,Math.floor(index/8)*288,288,288,-96,-96,192,192)
   g.restore()
+  if(front) arm(1)
   return {recovering,kicks,...belt}
 }
 
+const neckShade=body.createLinearGradient(0,-27,0,26)
+neckShade.addColorStop(0,'#ffb17a')
+neckShade.addColorStop(.48,'#d57f53')
+neckShade.addColorStop(1,'#773c30')
+const underwater=body.createLinearGradient(0,305,0,444)
+underwater.addColorStop(0,'rgba(49,196,215,0)')
+underwater.addColorStop(.19,'rgba(40,168,190,.17)')
+underwater.addColorStop(1,'rgba(23,135,166,.49)')
 const cat = {}
 function rigCat() {
   // Maschere nella risoluzione originale, calcolate una volta al caricamento.
@@ -437,33 +325,22 @@ function rigCat() {
     if (name==='base') {
       for (const path of Object.values(outlines)) ctx.fill(new Path2D(path))
     } else ctx.fill(new Path2D(outlines[name]))
-    cat[name] = layer
+    // Conserva solo il rettangolo che contiene la parte mobile.
+    const box={tail:[0,0,246,242],head:[279,0,361,285],paw:[299,249,180,128]}[name]
+    if(!box){cat[name]=layer;continue}
+    const [x,y,w,h]=box
+    const part=document.createElement('canvas')
+    part.width=w
+    part.height=h
+    part.getContext('2d').drawImage(layer,-x,-y)
+    cat[name]={part,x,y}
   }
-}
-
-function kitten(r,nose,deck) {
-  const t = r.time
-  const pull = r.pull
-  const cheer = sin(PI*r.boost/.65)
-  function pivot(name,x,y,angle,dx,dy) {
-    g.save()
-    g.translate(x+dx,y+dy)
-    g.rotate(angle)
-    g.drawImage(cat[name],-x,-y)
-    g.restore()
-  }
-  g.save()
-  g.translate(nose,deck)
-  g.rotate(.052*sin(t*4-.7)-.053*pull)
-  g.scale(.51,.51)
-  g.translate(-599,-375)
-  g.save()
-  g.beginPath()
-  g.ellipse(315,201,45,33,.23,0,PI*2)
-  g.clip()
-  g.drawImage(art.nina,263,178,98,68,268,168,100,72)
-  g.restore()
-  pivot('tail',159,201,-.12-1.14*pull+.42*sin(4*t-.6),16,12)
+  // Tutte le zone di raccordo sotto le parti mobili restano solidali alla tavoletta.
+  cat.fixed=document.createElement('canvas')
+  cat.fixed.width=640
+  cat.fixed.height=460
+  g=cat.fixed.getContext('2d')
+  g.lineCap='round'
   line(153,219,196,204,59,'#38241e')
   g.save()
   g.beginPath()
@@ -492,7 +369,12 @@ function kitten(r,nose,deck) {
   g.clip()
   g.drawImage(art.nina,0,0)
   g.restore()
-  pivot('paw',326,307,-.081*pull+.036*sin(t*4)-.21*cheer,5*pull,1-7*cheer)
+  cat.fur=document.createElement('canvas')
+  cat.fur.width=72
+  cat.fur.height=68
+  g=cat.fur.getContext('2d')
+  g.lineCap='round'
+  g.translate(-300,-200)
   for (let i=0;i<17;i++) {
     g.beginPath()
     g.moveTo(348+i*.9,218+i*2.21)
@@ -501,13 +383,42 @@ function kitten(r,nose,deck) {
     g.strokeStyle = ['#4c261c','#ffbe65','#351d14','#854427','#ec9a52'][i%5]
     g.stroke()
   }
+  g=pool
+}
+
+function kitten(r,nose,deck) {
+  const t = r.time
+  const pull = r.pull
+  const cheer = sin(PI*r.boost/.65)
+  function pivot(name,x,y,angle,dx,dy) {
+    g.save()
+    g.translate(x+dx,y+dy)
+    g.rotate(angle)
+    const patch=cat[name]
+    g.drawImage(patch.part,patch.x-x,patch.y-y)
+    g.restore()
+  }
+  g.save()
+  g.translate(nose,deck)
+  g.rotate(.052*sin(t*4-.7)-.053*pull)
+  g.scale(.51,.51)
+  g.translate(-599,-375)
+  g.save()
+  g.beginPath()
+  g.ellipse(315,201,45,33,.23,0,PI*2)
+  g.clip()
+  g.drawImage(art.nina,263,178,98,68,268,168,100,72)
+  g.restore()
+  pivot('tail',159,201,-.12-1.14*pull+.42*sin(4*t-.6),16,12)
+  g.drawImage(cat.fixed,0,0)
+  pivot('paw',326,307,-.081*pull+.036*sin(t*4)-.21*cheer,5*pull,1-7*cheer)
+  g.drawImage(cat.fur,300,200)
   pivot('head',322,212,.117*pull+.104*sin(t*3)-.12*sin(PI*r.turn/turnDuration),
     2*pull,9*pull+4*sin(t*4-.9)-12*cheer)
   g.restore()
 }
 
 // Prepara i frammenti di scia una sola volta, con margini trasparenti.
-const wakePuffs = []
 const ripples = []
 // Campiona solo i riflessi bianchi delle onde, scartando acqua e personaggi.
 function prepareWake() {
@@ -568,71 +479,49 @@ function prepareWake() {
   soft.fillStyle = edge
   soft.fillRect(-1,-1,2,2)
   art.softFoam = strip
-  for (let j=0;j<9;j++) {
-    for (const rect of [[33+57*j,12,271,173],[210+32*j,213,330,183]]) {
-      const tile = document.createElement('canvas')
-      tile.width = 224
-      tile.height = 144
-      const brush = tile.getContext('2d')
-      brush.filter = 'url(#creste)'
-      brush.drawImage(art.schiuma,...rect,0,0,224,144)
-      brush.filter = 'none'
-      brush.globalCompositeOperation = 'destination-in'
-      brush.setTransform(112,0,0,72,112,72)
-      const fade = brush.createRadialGradient(0,0,.36,0,0,.99)
-      fade.addColorStop(0,'white')
-      fade.addColorStop(.52,'rgba(255,255,255,.77)')
-      fade.addColorStop(1,'transparent')
-      brush.fillStyle = fade
-      brush.fillRect(-1,-1,2,2)
-      wakePuffs.push(tile)
+}
+
+// Fasi di gocce in volo precalcolate. Movimento e ampiezza dipendono
+// dall'istante del contatto, dalla velocità e dalla posizione dell'arto.
+const drops = document.createElement('canvas')
+function prepareDrops() {
+  drops.width = 8*176
+  drops.height = 6*156
+  const ctx = drops.getContext('2d')
+  for(let f=0;f<48;f++){
+    ctx.fillStyle='rgba(242,255,255,.82)'
+    ctx.beginPath()
+    for(let i=0;i<36;i++){
+      const a=(f/48+i*.618)%1
+      const x=(f%8)*176+133-a*(39+90*cos(i*4))
+      const y=Math.floor(f/8)*156+138-4*a*(1-a)*(10+108*cos(i*17)**4)+10*sin(i)
+      const radius=.4+1.6*cos(i*31)**4
+      ctx.moveTo(x+radius,y)
+      ctx.ellipse(x,y,radius,radius*1.52,PI*a,0,2*PI)
     }
+    ctx.fill()
   }
 }
-
-const mist = document.createElement('canvas')
-mist.width = mist.height = 24
-const mistBrush = mist.getContext('2d')
-const bead = mistBrush.createRadialGradient(10,9,0,12,12,12)
-bead.addColorStop(0,'#ffffff')
-bead.addColorStop(.42,'rgba(226,251,255,.77)')
-bead.addColorStop(1,'rgba(163,224,233,0)')
-mistBrush.fillStyle = bead
-mistBrush.fillRect(0,0,24,24)
-
 function spray(x,y,power,t,spread=1) {
-  if (power < .01) return
-  g.beginPath()
-  g.fillStyle = 'rgba(242,255,255,'+.77*clamp(power)+')'
-  for (let i=0;i<88;i+=compact?5:1) {
-    const age = (t*(2.45+.4*cos(i*83))+i*i*.618)%1
-    const h = (5+64*(1+sin(i*86))**2/4)*power
-    const px = x-age*(42+93*cos(i*4))*spread
-    const py = y-4*age*(1-age)*h+12*sin(i)
-    const radius = (.25+1.55*sin(i*8.15)**4)*(1-age*.8)
-    g.moveTo(px+radius*cos(age*PI+.7),py+radius*sin(age*PI+.7))
-    g.ellipse(px,py,radius,radius*(1.15+.62*cos(i*4)),age*PI+.7,0,2*PI)
-  }
-  g.fill()
+  if(power<.04)return
+  const f=Math.floor(t*108)%48
+  const height=Math.min(1.3,power)*.63
+  const alpha=g.globalAlpha
+  g.globalAlpha=alpha*clamp(power*1.4)
+  g.drawImage(drops,(f%8)*176,Math.floor(f/8)*156,176,156,x-133*spread,y-138*height,176*spread,156*height)
+  g.globalAlpha=alpha
 }
 
-function scene() {
-  function foam(left,base,width,height,opacity) {
-    g.globalAlpha = clamp(opacity)
-    g.drawImage(art.softFoam,left,base-height*.72,width,height)
-  }
-  const r = race
-  const t = r.time
-  const x = 837+9*r.glide*(1-clamp(r.x-24))
-  const y = 451+4*sin(3*t)
-  const gap = r.x-r.board
-  const tension = clamp((gap-1.56)/.21)
-  const nose = x-gap*254
-  const deck = 456+9*sin(4*t)+4*tension
-  const scroll = 180*r.x/25
-  g.drawImage(art.piscina,-Math.round(scroll),-76,1460,822)
-  g.save()
-  g.translate(0-Math.round(scroll),0)
+// Il fondale e la luce sulla superficie scorrono a velocità diverse.
+// Preparali alla risoluzione di disegno, una sola volta prima della partenza.
+function preparePool() {
+  art.back = document.createElement('canvas')
+  art.back.width=1095
+  art.back.height=540
+  g=art.back.getContext('2d',{alpha:false})
+  g.scale(.75,.75)
+  g.drawImage(art.piscina,0,-76,1460,822)
+  g.lineCap='round'
   line(171,170,171,228,7,'#653827')
   line(169,168,169,228,2,'#d29656')
   g.lineCap = 'butt'
@@ -658,105 +547,106 @@ function scene() {
     line(pos-27,203,pos+30,192,6,'#236c9c')
     line(pos-27,200,pos+30,189,2,'#77cbe3')
   }
-  g.restore()
-  // I galleggianti scorrono a velocità diverse per effetto della prospettiva.
-  for (const [top,height,speed] of [[288,41,95],[594,84,260]]) {
-    const offset = r.x*speed%2920
-    g.drawImage(top===594?art.lane:art.piscina,0,(top+76)*art.piscina.height/822,art.piscina.width,height*art.piscina.height/822,-offset,top,1460,height)
-    g.save()
-    g.translate(1460-offset,top)
-    g.scale(-1,1)
-    g.drawImage(top===594?art.lane:art.piscina,0,(top+76)*art.piscina.height/822,art.piscina.width,height*art.piscina.height/822,-1460,0,1460,height)
-    g.restore()
-    if (offset>1640) g.drawImage(top===594?art.lane:art.piscina,0,(top+76)*art.piscina.height/822,art.piscina.width,height*art.piscina.height/822,2920-offset,top,1460,height)
-  }
+
+  art.water=document.createElement('canvas')
+  art.water.width=1200
+  art.water.height=222
+  g=art.water.getContext('2d')
   g.save()
-  g.globalAlpha = .71
-  g.drawImage(art.waterFade,-15-r.x*11+9*sin(t*1.25),317,1600,295)
-  g.restore()
-  if (!compact) {
-    g.save()
-    g.globalCompositeOperation = 'screen'
-    g.globalAlpha = .32
-    g.drawImage(light,-10-r.x*7+6*sin(2*t),322,1490,162)
-    g.globalAlpha = .22
-    g.drawImage(light,-30-r.x*5+12*cos(1.7*t),423,1530,180)
-    g.restore()
-  }
-  const shade = g.createLinearGradient(-r.x*12,340,1550-r.x*12,590)
+  g.scale(.75,.75)
+  g.translate(0,-317)
+  g.globalAlpha=.71
+  g.drawImage(art.waterFade,0,317,1600,295)
+  g.globalAlpha=1
+  const shade = g.createLinearGradient(-0,340,1550-0,590)
   for (const [pos,color] of [[0,'#02415c80'],[.18,'#ffb53d29'],[.29,'#04375493'],[.52,'#062f4944'],[.68,'#ffeaa329'],[.75,'#01355677'],[.9,'#ffae3829'],[1,'#013d5a77']]) shade.addColorStop(pos,color)
   g.fillStyle = shade
-  g.fillRect(0,317,1280,277)
+  g.fillRect(0,317,1600,277)
   g.save()
   for (let i=0;i<18;i++) {
     g.globalAlpha = (17-i)/18
-    g.fillRect(0,594+i,1280,1)
+    g.fillRect(0,594+i,1600,1)
   }
   g.restore()
-  // Riflessi spezzati delle luci e dei larici sull'acqua.
-  g.save()
-  g.globalCompositeOperation = 'screen'
-  if (!compact) for (const center of [nose-8,x+263]) {
-    const left = center
-    const gold = g.createRadialGradient(left,445,0,left,445,150)
-    gold.addColorStop(0,'rgba(255,134,38,.23)')
-    gold.addColorStop(1,'rgba(246,131,28,0)')
-    g.fillStyle = gold
-    g.fillRect(left-155,320,310,280)
-    g.drawImage(golden,left-162+8*sin(t*2+center),315,319,285)
-    g.drawImage(golden,left-133+9*cos(t+center),408,275,138)
-    for (let j=0;j<11;j++) {
-      const px = left+37*sin(j*167+center*.01)*cos(j*54)
-      const py = 432+43*sin(j*j*46+center*.01)**2+6*cos(t*2+j*85)
-      const r = (9+8*sin(t*3+j*83))*(1.52)
-      const glint = g.createRadialGradient(px,py,0,px,py,r)
-      glint.addColorStop(0,'#ffe9b2')
-      glint.addColorStop(.21,'#ffb643c9')
-      glint.addColorStop(1,'#ff8b0000')
-      g.save()
-      g.translate(px,py)
-      g.scale(1.65,.19)
-      g.translate(-px,-py)
-      g.fillStyle = glint
-      g.fillRect(px-r,py-r,2*r,2*r)
-      g.restore()
+  g.restore()
+  g=pool
+}
+const lanes=[[288,41,95],[594,84,260]]
+function prepareLanes() {
+  for(const lane of lanes) {
+    const [top,height]=lane
+    const strip=document.createElement('canvas')
+    strip.width=2190
+    strip.height=Math.round(height*.75)
+    const ctx=strip.getContext('2d')
+    const source=top===594?art.lane:art.piscina
+    for(let i=0;i<2;i++){
+      ctx.drawImage(source,0,(top+76)*art.piscina.height/822,art.piscina.width,height*art.piscina.height/822,0,0,1095,strip.height)
+      ctx.setTransform(-1,0,0,1,2190,0)
     }
+    lane[3]=strip
   }
+  art.shadow=document.createElement('canvas')
+  art.shadow.width=art.shadow.height=208
+  const ctx=art.shadow.getContext('2d')
+  const shade=ctx.createRadialGradient(104,104,6,104,104,104)
+  shade.addColorStop(0,"rgba(0,51,68,.46)")
+  shade.addColorStop(1,"rgba(0,65,90,0)")
+  ctx.fillStyle=shade
+  ctx.fillRect(0,0,208,208)
+}
+const dotted=[1.2,5], solid=[]
+let effectStride=1
+function scene() {
+  function foam(left,base,width,height,opacity) {
+    g.globalAlpha = clamp(opacity)
+    g.drawImage(art.softFoam,left,base-height*.72,width,height)
+  }
+  const r = race
+  const t = r.time
+  const x = 837+9*r.glide*(1-clamp(r.x-24))
+  const y = 451+4*sin(3*t)
+  const gap = r.x-r.board
+  const tension = clamp((gap-1.56)/.21)
+  const nose = x-gap*254
+  const deck = 456+9*sin(4*t)+4*tension
+  const scroll = 180*r.x/25
+  g.drawImage(art.back,-Math.round(scroll*.75)/.75,0,1460,720)
+  // I galleggianti scorrono a velocità diverse per effetto della prospettiva.
+  g.save()
+  g.resetTransform()
+  for (const [top,,speed,strip] of lanes) {
+    const offset=Math.round(r.x*speed*.75)%strip.width
+    const y=Math.round(top*.75)
+    g.drawImage(strip,-offset,y)
+    if(offset+canvas.width>strip.width) g.drawImage(strip,strip.width-offset,y)
+  }
+  g.drawImage(art.water,Math.round((-15-r.x*11+9*sin(t*1.25))*.75),238)
+  g.drawImage(art.shadow,Math.round((x-228)*.75)-104,288)
   g.restore()
-  const shadow = g.createRadialGradient(x-228,523,8,x-228,523,138)
-  shadow.addColorStop(0,"rgba(0,51,68,.46)")
-  shadow.addColorStop(1,"rgba(0,65,90,0)")
-  g.fillStyle = shadow
-  g.fillRect(x-370,380,284,284)
-
   g = body
   g.clearRect(0,0,710,490)
   g.save()
   g.translate(320,312)
-  const wake = clamp(r.glide*1.5)
+  const wake = clamp(r.glide*1.5)*(.4+.6*r.kickPower)
   g = pool
   g.save()
   foam(x-444+15*sin(t*8),466,222,102+36*sin(r.kick),wake*.42)
-  foam(x-344,482,228,38+14*cos(r.kick),wake*.39)
+  if(effectStride===1) foam(x-344,482,228,38+14*cos(r.kick),wake*.39)
   foam(x-377,484,226,83+27*cos(r.kick*2),wake*.88)
   foam(x-72,481,226,52+8*sin(t*9),wake*.79)
-  foam(x-117,465,302,61+15*sin(PI*r.cycle),wake*.24)
-  foam(x-437+5*sin(t*4),486,206,34+9*sin(r.kick),wake*.7)
-  foam(x-348,498,175,26+7*cos(r.kick),wake*.55)
+  if(effectStride===1) foam(x-117,465,302,61+15*sin(PI*r.cycle),wake*.24)
+  if(effectStride===1) foam(x-437+5*sin(t*4),486,206,34+9*sin(r.kick),wake*.7)
+  if(effectStride===1) foam(x-348,498,175,26+7*cos(r.kick),wake*.55)
   g.restore()
   g = body
   const {recovering,kicks,beltX,beltY} = swimmer(r,x,y)
   g.restore()
-  // La luce modifica soltanto i pixel già occupati dalla nuotatrice.
+  // Un unico passaggio tinge gli arti immersi e ne attenua il contrasto.
   g.save()
   g.globalCompositeOperation = 'source-atop'
-  const reflected = g.createLinearGradient(0,309,0,450)
-  reflected.addColorStop(0,'rgba(129,213,226,.04)')
-  reflected.addColorStop(.15,'rgba(73,144,168,.08)')
-  reflected.addColorStop(1,'rgba(23,78,101,.14)')
-  g.fillStyle = reflected
-  g.fillRect(315,309,395,181)
-
+  g.fillStyle = underwater
+  g.fillRect(0,305,710,185)
   g.restore()
   g = pool
 
@@ -775,23 +665,21 @@ function scene() {
     g.strokeStyle = color
     g.stroke()
   }
-  for (let width=compact?10:21;width>=5;width-=compact?6:2) {
-    cord(7,width,'rgba(0,38,61,.067)')
-  }
+  cord(7,10,'rgba(0,38,61,.14)')
   cord(1,7,'#774515')
   cord(0,5,'#ffb800')
   cord(-1.5,2,'#fff78a')
-  g.setLineDash([1.2,5])
+  g.setLineDash(dotted)
   cord(0,3,'#f8ce46')
-  g.setLineDash([])
+  g.setLineDash(solid)
   line(ringX-6,ringY-2,ringX-4,ringY+3,4,"#ffe586")
 
-  if (compact) {
+  {
     // Conserva l'arco e i punti di contatto, riutilizzando i riflessi già isolati.
     g.save()
     if (recovering && recovering.y < -18) {
       const h=-recovering.y
-      for(let j=0;j<20;j++){
+      for(let j=0;j<20;j+=effectStride){
         const a=(j/20+t*1.35)%1
         g.save()
         g.translate(x+recovering.x-254*a,y-h+(h+5)*a*a+9*sin(j*91+5*t))
@@ -803,400 +691,19 @@ function scene() {
     }
     for (const foot of kicks) {
       g.globalAlpha=wake*.87
-      for (let j=0;j<7;j++){
+      for (let j=0;j<7;j+=effectStride){
         const a=(j/7+t*1.57)%1
         g.drawImage(ripples[j],foot.x+78-207*a,foot.y-32-26*sin(PI*a)*cos(j*77),118,48+26*cos(j*25))
       }
       spray(foot.x,foot.y,wake,t+foot.beat*.01)
     }
     g.globalAlpha=crawl*wake*.85
-    for (let j=0;j<4;j++) g.drawImage(ripples[j],x+78+39*j,450+4*cos(11*t+j*9),103,30)
+    for (let j=0;j<4;j++) g.drawImage(ripples[j],x+78+39*j,459+4*cos(11*t+j*9),103,30)
     g.restore()
     foam(nose-260,477,298,48,r.drift*.84)
     foam(x-326,488,196,57,wake*.62)
     foam(x+146,471,177,23,wake*.52)
     g.globalAlpha=1
-  } else {
-  if (recovering && recovering.y < -18 && wake) {
-    // Le gocce lasciano le dita e ricadono nella scia della bracciata.
-    const h = -recovering.y
-    const base = x+recovering.x
-    g.save()
-    g.globalAlpha = clamp((h-17)/34)*wake
-    // Il velo d'acqua si spezza vicino alla mano prima di cadere in gocce.
-    const drops = clamp((h-17)/34)*wake
-    g.save()
-    g.translate(base-59,y-h+5)
-    g.rotate(Math.atan2(-.45*h,220))
-    g.globalAlpha = drops*.36
-    g.drawImage(art.schiuma,-86,-16,144,31+5*sin(9*t))
-    g.restore()
-    // Filetti divergenti: l'acqua si stacca dalle dita e ricade a velocità diverse.
-    if (crawl<1) {
-      for (let jet=0;jet<5;jet++) {
-        const reach = 219+jet*35+18*cos(9*t+jet)
-        const lift = (jet-2)*18+13*sin(11*t+jet*7)
-        for (let j=0;j<11;j++) {
-          const a = (j/11+t*(1.9+.21*jet)+.37*jet)%1
-          const px = base-reach*a+16*sin(22*a+jet*6+3*t)+6*cos(j*57)
-          const py = y-h+(h+9)*a*a-lift*sin(PI*a)+13*cos(28*a+jet*2+5*t)+6*sin(j*91)
-          if (px>x+122 && px<x+245 && py>y-94) continue
-          g.save()
-          g.translate(px,py)
-          g.rotate(-Math.atan2(2*a*h-lift*PI*cos(PI*a),reach))
-          g.globalAlpha = drops*(1-crawl)*(.53+.28*cos(j*32+t*10))*sin(PI*a)
-          g.drawImage(ripples[(jet+j)%8],-34,-13,68,28+9*sin(j*27))
-          g.restore()
-        }
-      }
-    }
-    for (let j=0;j<40;j++) {
-      const a = (j/40+t*(.81+.13*sin(j*27)))%1
-      const ax = base-a*282
-      const ay = y-h+a*a*(h+9)+a*11*sin(a*37+t*9)+(16+24*(1-crawl))*sin(j*91)
-      if (ax>x+122 && ax<x+245 && ay>y-94) continue
-      g.save()
-      g.globalAlpha = drops*(.47+.21*crawl+.27*sin(j*91))
-      g.translate(ax,ay)
-      g.rotate(-Math.atan2(2*a*h,225)+.32*sin(j*43))
-      g.drawImage(art.schiuma,240+(j*83)%355,27,224,153,-18,-11,32+19*sin(j*4),18+11*sin(j*17))
-      g.restore()
-    }
-    // Il bordo del getto rimane unito mentre le gocce esterne si staccano.
-    if (crawl<1) {
-      g.save()
-      g.globalAlpha = drops*(1-crawl)
-      for (let jet=0;jet<3;jet++) {
-        g.beginPath()
-        for (let k=0;k<=92;k++) {
-          const u = k/92
-          const ripple = 2*sin(31*u-9*t+jet)+sin(125*u-8*t)+1.4*cos(k*7.9+jet+6*t)
-          const px = base-(281+jet*13)*u
-          const py = y-h+(h+8)*u*u-(16+jet*3)*sin(PI*u)+ripple
-          if (u>.72 || (u>.55 && sin(k*31+t*8+jet)>.1) || (px>x+122 && px<x+245 && py>y-94)) g.moveTo(px,py)
-          else g.lineTo(px,py)
-        }
-        g.strokeStyle = jet ? 'rgba(217,250,255,.41)' : 'rgba(250,255,255,.86)'
-        g.lineWidth = jet ? 2 : 1.45
-        g.stroke()
-      }
-      g.restore()
-    }
-    // La pellicola che esce con la mano si frammenta lungo la parabola.
-    for (let j=0;j<23;j++) {
-      const u = (j/23+1.12*t)%1
-      const ax = base-281*u
-      const ay = y-h+(h+8)*u*u-16*sin(PI*u)+3*sin(37*u+t*9)
-      if (ax>x+122 && ax<x+245 && ay>y-94) continue
-      g.save()
-      g.translate(ax,ay)
-      g.rotate(-Math.atan2(2*(h+8)*u-50*cos(PI*u),281))
-      g.globalAlpha = drops*(.68+.21*cos(j*32+4*t))*sin(PI*u)**.45
-      g.drawImage(ripples[j%8],-28,-8,56,19+7*sin(j*6+t*7))
-      g.restore()
-    }
-    for (let i=0;i<397;i+=compact?4:1) {
-      const age = (i*.618+t*1.9)%1
-      const lateral = age*(326+54*sin(i*i*17))+16*cos(i*83)
-      const dx = base-lateral
-      const dy = y-h+age*age*(h+9)+sin(i*4)*age*51+23*cos(i*17.73)-Math.max(0,104-h)*.75*sin(PI*age)
-      if (dx>x+122 && dx<x+245 && dy>y-94) continue
-      const radius = .31+(i%7===0?10.3+2.1*crawl:i%4===0?7.4:2.6)*(.62+.38*sin(i*2.6+age*7))
-      if (radius>2.7) {
-        g.beginPath()
-        const tilt = sin(i*8)*.72+.28-age
-        g.ellipse(dx,dy,radius*.37,radius*(.54+.32*sin(i*8)),tilt,0,PI*2)
-        g.fillStyle = 'rgba(230,250,255,.66)'
-        g.fill()
-        line(dx-.7,dy-.8,dx+.4,dy-1.6,.9+radius*.12,'white')
-      } else line(dx,dy,dx-.68,dy+age,radius,'rgba(250,255,255,.77)')
-    }
-    g.restore()
-  }
-  g.save()
-
-
-  foam(nose-410,485,230,106+12*sin(t*11),r.drift)
-  foam(nose-270,493,310,38+9*sin(t*9),.77*r.drift)
-  foam(x-281,473,212,32+7*sin(r.kick),wake*.23)
-  foam(x-171,472,279,42+6*sin(8*t),wake*.63)
-  // Limita la somma delle due scie quando i piedi si incrociano.
-  const footGap = Math.abs(kicks[0].y-kicks[1].y)
-  if (crawl>0) {
-    const spread = clamp((footGap-25)/68)
-    g.save()
-    g.globalAlpha = crawl*wake*spread*.39
-    const px = (kicks[0].x+kicks[1].x)*.5
-    g.drawImage(ripples[0],px-72,426+8*sin(r.kick),168,87)
-    g.drawImage(ripples[4],px-105+16*sin(t*9),453,198,66)
-    g.globalAlpha = crawl*wake*clamp((footGap-91)/34)*.63
-    g.drawImage(ripples[3],px-91+12*sin(t*8),452,188,95)
-    g.drawImage(ripples[1],px-71,434+12*sin(t*9),168,79)
-    g.globalAlpha = crawl*wake*clamp((footGap-115)/33)*.90
-    g.drawImage(ripples[2],px+11,469+13*sin(r.kick),149,73)
-    g.restore()
-  }
-  if (crawl>0) {
-    // Scintille che si staccano dalle creste sulla superficie fra i due piedi.
-    g.save()
-    g.globalAlpha = crawl*wake
-    const center = (kicks[0].x+kicks[1].x)*.5
-    for (let j=0;j<85;j++) {
-      const age = (t*(.94+.3*cos(j*61))+.618*j)%1
-      const x0 = center+135-218*age+16*cos(j*27)
-      const y0 = 483+35*sin(j*91)+12*cos(j*31+r.kick)-15*sin(PI*age)
-      const size = .64+.71*sin(j*91+t*2)**2
-      const slope = 1.91*sin(31*j+t*5)
-      const phase = j*71+4*t
-      g.globalAlpha = crawl*wake*clamp(12*Math.min(age,1-age))
-      g.beginPath()
-      for (let k=-4;k<=4;k++) {
-        const yy = y0+slope*k*.25+1.14*sin(.75*k+phase)+.68*sin(k*2.35+j*9+t*6)
-        const xx = x0+k*size
-        if (j%3===0) g.lineTo(xx,yy)
-        else {
-          const radius = (.61+.61*cos(j*87+k*76+t*3)**2)*size
-          g.moveTo(xx+radius,yy)
-          g.arc(xx,yy,radius,0,PI*2)
-        }
-      }
-      g.strokeStyle = "#f4ffff"
-      g.lineWidth = 1.25+.41*cos(phase)**2
-      if (j%3===0) g.stroke()
-      else {
-        g.fillStyle = '#faffff'
-        g.fill()
-      }
-      if (j%6===0) {
-        g.beginPath()
-        g.ellipse(x0,y0,1.3+size,.8+size,phase,0,PI*2)
-        g.fillStyle = '#e6fbff'
-        g.fill()
-      }
-    }
-    g.restore()
-  }
-  const kickWake = wake*(1-.05*crawl)*(1-crawl*(.515*Math.exp(-((footGap/64)**2))+.119*Math.exp(-(((footGap-83)/23)**2))))
-  for (const foot of kicks) {
-    const foamPower = kickWake*(.078-.001*crawl)
-    const force = .5+.5*cos(foot.beat-.45)
-    const waterline = 461+.80*(foot.y-451)
-    g.save()
-    g.translate(foot.x,foot.y)
-    g.rotate(.49*foot.tilt)
-    if (crawl<1) {
-      g.globalAlpha = kickWake*(1-crawl)
-      for (let j=0;j<6;j++) {
-        const age = (t*1.17+j*.618)%1
-        g.globalAlpha = kickWake*(1-crawl)*sin(PI*age)*.76
-        g.drawImage(ripples[j],16-156*age,-29+14*sin(foot.beat+9*j),119,52+27*cos(7*j))
-      }
-      g.globalAlpha = kickWake*(1-crawl)
-      // Riflessi lungo la cresta spezzata che si allontana dal tallone.
-      for (let j=0;j<7;j++) {
-        const age = (1.13*t+j*.618)%1
-        g.globalAlpha = kickWake*(1-crawl)*sin(PI*age)
-        const left = 96-193*age
-        const base = 13*sin(foot.beat+9*j)-14
-        g.beginPath()
-        for (let k=0;k<23;k++) {
-          const u = k/22
-          const px = left+u*52
-          const py = base-9*sin(PI*u)+3*sin(13*u+7*t+j)+1.55*sin(k*7.9+3*t)
-          const size = .47+1.24*cos(k*8.6+j*2.7+t*4)**4
-          const yy = py+2*sin(9*k+j*3+7*t)
-          g.moveTo(px+size,yy)
-          g.arc(px,yy,size,0,2*PI)
-        }
-        g.fillStyle = '#faffff'
-        g.fill()
-      }
-      g.globalAlpha = kickWake*(1-crawl)
-      for (let i=0;i<93;i++) {
-        const age = (i*.618+t*1.7)%1
-        const dx = 77-244*age+23*sin(i*7.7)
-        const dy = 5+24*cos(57*i)-41*sin(PI*age)*sin(11*i+t*3)**2+15*sin(19*age+foot.beat)
-        if (i%3) g.drawImage(mist,dx,dy,3.8+3*sin(i)**2,4.7)
-        else line(dx,dy,dx+1.7,dy-.8,.6+1.5*sin(i*31)**4,'#fff')
-      }
-      foam(-148,24,234,88+force*41,foamPower*(1-crawl)*.68)
-      for (let j=0;j<9;j++) {
-        const beat = foot.beat+j*2.39
-        const rise = .5+.5*cos(beat)
-        const life = (t*(.86+.25*sin(37*j))+.618*j)%1
-        const pos = 9-213*life+19*sin(beat)
-        const size = 43+39*rise
-        g.globalAlpha = foamPower*(1-crawl)*sin(PI*life)
-        const sy = 18+27*sin(beat*2+3*j)
-        g.drawImage(wakePuffs[2*j],pos-10,sy-61*rise,size+16,29+81*rise)
-        g.drawImage(wakePuffs[2*j],pos-42,sy-74*rise-18,size*.94,29+72*rise)
-        g.drawImage(wakePuffs[2*j+1],pos-45,sy-39,size*1.82,47+21*rise)
-        g.save()
-        g.translate(pos,sy-7)
-        g.rotate(-.53+.47*sin(beat))
-        g.drawImage(wakePuffs[2*j+1],-44,-67*rise,87,96*rise+17)
-        g.restore()
-        foam(pos,14+9*sin(beat),56+29*rise,29+53*rise*rise,foamPower*(1-crawl)*.31*sin(PI*life))
-        g.globalAlpha = foamPower*(1-crawl)*(.05+.13*rise)*sin(PI*life)
-        g.drawImage(mist,pos-47,-54-31*rise,136,90)
-        if (rise>.45) {
-          g.globalAlpha = (rise-.45)*1.8*foamPower*(1-crawl)*sin(PI*life)
-          for(let k=0;k<6;k++) {
-            const age = (t*2.7+k*.381+j*.74)%1
-            const px = pos+20+12*cos(k*8+j)-23*age
-            const py = -17-rise*(32+16*sin(12*k+j))*4*age*(1-age)
-            g.drawImage(mist,px,py,2.1+1.9*cos(j+k)**2,3.8)
-            if (k%2===0) line(px,py,px+.6,py+1.2,1.3,'#ffffff')
-          }
-        }
-      }
-      foam(-41,11,135,44+24*sin(foot.beat),foamPower*(1-crawl)*.32)
-    }
-    if (crawl) {
-      for (let j=0;j<6;j++) {
-        const age = (1.45*t+j*.618)%1
-        g.globalAlpha = crawl*foamPower*sin(PI*age)
-        g.drawImage(wakePuffs[2*j+1],67-age*196,-44+19*sin(foot.beat+9*j),91,55+27*cos(7*j))
-      }
-      foam(-89,8,232,44+17*force,foamPower*crawl*.41)
-      g.globalAlpha = crawl*kickWake*(.71+.28*force)
-      g.drawImage(ripples[0],-71,-56+13*sin(foot.beat),115,89)
-      g.drawImage(ripples[1],-17,-14+15*sin(foot.beat),191,70)
-      g.drawImage(ripples[4],-92,-28+8*cos(foot.beat),139,60)
-      g.globalAlpha = crawl*kickWake*(.48+.38*force)
-      g.drawImage(ripples[5],-77+15*cos(foot.beat),-38+21*sin(foot.beat),172,76)
-      g.globalAlpha = crawl*wake*(.51+.16*force)
-      g.drawImage(ripples[7],14,-37+9*sin(foot.beat),144,66)
-      foam(-78,9,247,68+force*24,foamPower*crawl*.38)
-      foam(10,4,183,42+18*sin(foot.beat),foamPower*crawl*.71)
-    }
-    foam(-194,10,202,87+force*61,foamPower*.61)
-    foam(48,12,154,31+force*24,foamPower*.48)
-    foam(-133,8,175,63+force*42,foamPower*.85)
-    if (crawl>0) {
-      // La scia più vicina alla caviglia resta raccolta quando i piedi si incrociano.
-      g.globalAlpha = crawl*wake*(.435+.04*Math.exp(-((footGap/79)**2)))
-      g.drawImage(ripples[0],-52+8*cos(foot.beat),-26+7*sin(foot.beat),136,92)
-      g.drawImage(ripples[6],13+8*sin(foot.beat),-16,151,64)
-    }
-    // Le increspature si staccano dal polpaccio e si rompono in gocce.
-    for(let j=0;j<7;j++) {
-      const life = (t*(1.12+j*.077)+.618*j)%1
-      const start = 164-274*life+21*cos(j*61)
-      const lift = sin(PI*life)
-      const height = 11+23*cos(j*3.1+foot.beat)*lift
-      g.globalAlpha = kickWake*lift*(.74+.17*crawl)
-      g.fillStyle = '#f2ffff'
-      g.beginPath()
-      for(let k=0;k<37;k+=compact?3:1) {
-        const f = k/36
-        const rise = sin(PI*f)*(height+6*sin(8*f+3*t)+3.6*sin(k*31+j*6+t*13))
-        const px = start+f*(67+29*sin(j*5))
-        const py = 7+13*cos(foot.beat+j*2)-rise
-        const radius = (.48+1.23*sin(j*77+k*31+t*3)**4)*(compact?1.32:1)
-        const dx = px+3*cos(k*93+j)
-        const dy = py+sin(j*3+k*61+t*7)*(3+7*cos(k*41))
-        g.moveTo(dx+radius,dy)
-        g.arc(dx,dy,radius,0,2*PI)
-      }
-      g.fill()
-    }
-    // Riflessi sottili sulla superficie, separati dal fondo della scia.
-    g.globalAlpha = kickWake*(.639-.019*crawl)
-    for (let j=0;j<8;j++) {
-      const px = -93+j*34+13*sin(foot.beat+3*j)
-      const crestAge = (t*(.86+.25*sin(37*j))+.618*j)%1
-      const lift = sin(PI*crestAge)
-      g.save()
-      g.translate(px+36-60*crestAge,-10+15*sin(j+foot.beat)-lift*(7+8*crawl)*(.46+.65*cos(3*j)))
-      g.rotate((.145+.11*(1-crawl))*sin(j*91+foot.beat)*lift)
-      g.globalAlpha = Math.min(kickWake,g.globalAlpha*lift*(1.26+.2*cos(j*59)))
-      g.drawImage(ripples[j],-5,-35,148+16*cos(j*67),66+19*sin(47*j))
-      g.restore()
-    }
-    g.restore()
-    foam(foot.x-160,waterline+10,141,55+force*15,foamPower*.67)
-  }
-  g.save()
-  g.translate(0,4*crawl)
-  foam(x+238,469,135,45+10*sin(t*8),wake*.73)
-  foam(x+98,479,244,42+6*sin(8*t),wake*(.32-.09*crawl))
-  foam(x+92,473,143,37+8*sin(t*9),wake*.31*crawl)
-  foam(x+134,479,133,34+7*cos(t*11),wake*.26*crawl)
-  foam(x+93,478,133,36+7*cos(t*13),wake*.23*crawl)
-  if (crawl>0 && wake) {
-    // La cresta in primo piano passa sul mento con il respiro laterale.
-    g.save()
-    g.translate(x+193,476+3*sin(PI*r.cycle))
-    g.rotate(-.065+.043*sin(7*t))
-    g.globalAlpha = crawl*wake*.24
-    g.drawImage(art.schiuma,0,0,836,198,-111,-24,208,42)
-    g.drawImage(art.schiuma,0,0,836,198,-57,-20+3*sin(7*t),86,26)
-    for (let i=0;i<8;i++) {
-      const px = -92+24*i+6*sin(6*t+i)
-      const py = -10+5*sin(9*t+2.6*i)
-      g.globalAlpha = crawl*wake*(.35+.21*cos(i*27+t*6))
-      g.drawImage(art.schiuma,107+75*i,74,89,82,px,py,42,19+7*cos(i*7.9+3*t))
-    }
-    // La parte sottile della scia si increspa sul bordo dell'acqua.
-    const jaw = g.createRadialGradient(-12,-9,3,-12,-9,51)
-    jaw.addColorStop(0,'rgba(52,45,46,.36)')
-    jaw.addColorStop(1,'rgba(32,43,53,0)')
-    g.save()
-    g.globalAlpha = crawl*wake
-    g.translate(0,-11)
-    g.scale(1,.26)
-    g.fillStyle = jaw
-    g.fillRect(-65,-64,108,112)
-    g.restore()
-    const crest = g.createLinearGradient(0,-12,0,9)
-    crest.addColorStop(0,'rgba(4,41,74,.98)')
-    crest.addColorStop(.52,'rgba(5,43,76,.97)')
-    crest.addColorStop(.78,'rgba(5,56,89,.85)')
-    crest.addColorStop(1,'rgba(182,226,223,0)')
-    g.beginPath()
-    for (let i=0;i<=84;i++) {
-      const px = i*1.7-90
-      const ripple = 2.4*sin(i*.36+t*7)+1.8*cos(i*1.3-t*10)+1.4*sin(i*2.7+t*11)+1.35*sin(17*i*i+t*9)
-      g.lineTo(px,3+Math.sin(PI*i/84)*(-9+ripple*1.35))
-    }
-    g.globalAlpha = crawl*wake*.35
-    g.strokeStyle = '#e5ffff'
-    g.lineWidth = .85
-    g.stroke()
-    g.lineTo(53,12)
-    g.lineTo(-90,12)
-    g.fillStyle = crest
-    g.fill()
-    g.globalAlpha = crawl*wake*.46
-    g.drawImage(ripples[6],-76,-18+2*sin(9*t),127,26)
-    g.drawImage(ripples[2],-65+8*cos(7*t),-19,98,24)
-    g.drawImage(ripples[4],-77+5*sin(6*t),-18,112,20)
-
-    g.globalAlpha = crawl*wake*.54
-    for(let i=0;i<9;i++) g.drawImage(art.schiuma,142+40*i,57,132,100,-77+14*i,-16+4*cos(i*7+6*t),21+12*sin(i*9),14+6*cos(i*21+3*t))
-    g.globalAlpha = crawl*wake*.19
-    g.drawImage(art.schiuma,235+45*sin(5*t),205,530,194,-93,-19+2*sin(8*t),153,26)
-    g.globalAlpha = crawl*wake*.21
-    g.drawImage(art.schiuma,305,196,440,191,-75,-17+2*cos(6*t),119,32)
-    for (let i=0;i<132;i++) {
-      const age = (i*.618+t*(1.15+.28*sin(7*i)))%1
-      const bx = 48-141*age+16*cos(17*i)
-      const by = -4+7*sin(37*i)-sin(PI*age)*(8+8*cos(9*i))
-      const size = .65+2.31*cos(47*i)**4+.46*sin(i*19)**2
-      g.globalAlpha = crawl*wake*sin(PI*age)*(.66+.26*cos(17*i))
-      g.drawImage(mist,bx-size,by-size,size*2,size*1.78)
-    }
-    g.restore()
-  }
-  g.restore()
-  // La schiuma si forma all'uscita e alla presa, sul pelo dell'acqua.
-  if (recovering) {
-    const exit = clamp(1-r.cycle%1*2)
-    foam(x-198,465,143,38+58*exit,wake*exit*.47)
-    foam(x+245,469,142,47,wake*(1-exit)*.47)
-  }
-  g.restore()
   }
   spray(nose-248,483,r.drift*.95,t,1.35)
   spray(nose-18,485,r.drift*.36,t)
@@ -1231,16 +738,24 @@ function scene() {
   }
 }
 
+let slowFrames=0
 let previous = 0
 let accumulator = 0
 function frame(now) {
-  // Una sequenza prolungata di fotogrammi lenti attiva la modalità leggera.
-  if (!compact && previous && !document.hidden) {
-    slowFrames = Math.max(0,slowFrames+Math.min(3,(now-previous-22)/10))
-    if (slowFrames>=18) {
-      compact = true
-      resize()
-    }
+  if (race.state==='paused') {
+    previous=now
+    hud()
+    requestAnimationFrame(frame)
+    return
+  }
+  // Se il browser perde più fotogrammi, riduci solo la scia secondaria
+  // fino alla prossima partenza, senza ridimensionare i livelli in gara.
+  if(race.state==='running'){
+    slowFrames=Math.max(0,slowFrames+(now-previous>22?5:-1))
+    if(slowFrames>=9) effectStride=3
+  }else{
+    slowFrames=0
+    effectStride=1
   }
   accumulator += Math.min(.1,(now-(previous||now))/1000)
   previous = now
@@ -1258,35 +773,6 @@ Promise.all(['piscina','riflessi','rotazione','nina','nuoto','schiuma','spuma'].
   art[name].src = name==='spuma'?'docs/stile-libero.png':'assets/'+name+'.webp'
   return art[name].decode()
 })).then(()=>{
-  // Estrae i riflessi più luminosi dalla stessa acqua del fondale.
-  light.width = 1200
-  light.height = 176
-  const glints = light.getContext('2d')
-  glints.filter = 'grayscale(1) contrast(320%) brightness(1.1)'
-  glints.drawImage(art.piscina,0,554,1672,192,0,0,1200,176)
-  glints.filter = 'none'
-  glints.globalCompositeOperation = 'destination-in'
-  const fade = glints.createLinearGradient(0,0,0,176)
-  fade.addColorStop(0,'transparent')
-  fade.addColorStop(.35,'white')
-  fade.addColorStop(1,'transparent')
-  glints.fillStyle = fade
-  glints.fillRect(0,0,1200,176)
-  golden.width = 384
-  golden.height = 384
-  const reflections = golden.getContext('2d')
-  reflections.filter = 'grayscale(1) brightness(81%) contrast(570%)'
-  reflections.drawImage(art.riflessi,0,0,art.riflessi.width*.68,art.riflessi.height*.9,0,0,384,384)
-  reflections.filter = 'none'
-  reflections.globalCompositeOperation = 'multiply'
-  reflections.fillStyle = '#ffce67'
-  reflections.fillRect(0,0,384,384)
-  reflections.globalCompositeOperation = 'destination-in'
-  const vignette = reflections.createRadialGradient(192,192,6,192,192,192)
-  vignette.addColorStop(0,'rgba(255,255,255,.92)')
-  vignette.addColorStop(1,'transparent')
-  reflections.fillStyle = vignette
-  reflections.fillRect(0,0,384,384)
   // Rinforza i mezzi toni delle gambe prima dell'immersione.
   const suit = document.createElement('canvas')
   suit.width = art.nuoto.width
@@ -1332,6 +818,15 @@ Promise.all(['piscina','riflessi','rotazione','nina','nuoto','schiuma','spuma'].
   const costume = detailed.getContext('2d')
   costume.filter = 'url(#dettaglio)'
   costume.drawImage(suit,0,0)
+  costume.filter = 'none'
+  // La manica sfuma nel costume, senza la cucitura luminosa attorno al perno.
+  costume.globalCompositeOperation = 'destination-out'
+  const seam = costume.createLinearGradient(46,0,234,0)
+  seam.addColorStop(0,'black')
+  seam.addColorStop(.27,'rgba(0,0,0,.84)')
+  seam.addColorStop(1,'transparent')
+  costume.fillStyle = seam
+  costume.fillRect(40,403,200,244)
   art.nuoto = detailed
   // Accentua una sola volta i dettagli delle pose prima del ridimensionamento.
   const poses = document.createElement('canvas')
@@ -1353,7 +848,11 @@ Promise.all(['piscina','riflessi','rotazione','nina','nuoto','schiuma','spuma'].
   furContext.filter = 'url(#dettaglio) contrast(108%)'
   furContext.drawImage(art.nina,0,0)
   art.nina = fur
+  prepareSleeves()
+  prepareDrops()
   prepareWake()
+  preparePool()
+  prepareLanes()
   rigCat()
   requestAnimationFrame(frame)
 }).catch(()=>{
